@@ -11,6 +11,7 @@ import {
   INITIAL_PLANTS,
   INITIAL_PLOTS,
   INITIAL_PROCESSING_STATE,
+  INITIAL_PROCESS_WALKTHROUGH,
   INITIAL_ROBOTS,
   INITIAL_SATELLITE_INDICATOR,
   INITIAL_TRACEABILITY_LOTS,
@@ -38,6 +39,7 @@ class SimulationFarmService implements IFarmApiService {
       iotSensors: structuredClone(INITIAL_IOT_SENSORS),
       operationalEvents: structuredClone(INITIAL_OPERATIONAL_EVENTS),
       processing: structuredClone(INITIAL_PROCESSING_STATE),
+      processWalkthrough: structuredClone(INITIAL_PROCESS_WALKTHROUGH),
     };
   }
 

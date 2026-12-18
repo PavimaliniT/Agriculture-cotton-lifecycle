@@ -177,6 +177,105 @@ export const PLANT_ANOMALY_META: Record<
   nitrogen_deficit: { label: 'Nitrogen Deficit', severity: 'watch', color: '#eab308' },
 };
 
+export interface ProcessStageMeta {
+  id:
+    | 'detection'
+    | 'positioning'
+    | 'picking'
+    | 'collection'
+    | 'cleaning'
+    | 'sorting'
+    | 'ginning'
+    | 'bale_formation'
+    | 'storage';
+  stepNumber: number;
+  name: string;
+  shortName: string;
+  explanation: string;
+  stationId?: 'hopper' | 'cleaner' | 'sorter' | 'gin' | 'separator' | 'baler' | 'warehouse';
+}
+
+export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
+  {
+    id: 'detection',
+    stepNumber: 1,
+    name: 'Cotton Detection',
+    shortName: 'Detect',
+    explanation:
+      'AI vision highlights an individual mature open boll on the selected plant while marking green immature bolls to remain untouched.',
+  },
+  {
+    id: 'positioning',
+    stepNumber: 2,
+    name: 'Robot Positioning',
+    shortName: 'Position',
+    explanation:
+      'The harvester rover approaches the selected target plant along the inter-row lane and aligns beside the canopy.',
+  },
+  {
+    id: 'picking',
+    stepNumber: 3,
+    name: 'Cotton Picking',
+    shortName: 'Pick',
+    explanation:
+      'The robotic arm lowers toward the mature boll, grips the lint cleanly, and detaches it without disturbing immature bolls.',
+  },
+  {
+    id: 'collection',
+    stepNumber: 4,
+    name: 'Cotton Collection',
+    shortName: 'Collect',
+    explanation:
+      'The gripped cotton boll transfers into the onboard collection hopper, incrementing picked count and hopper weight.',
+    stationId: 'hopper',
+  },
+  {
+    id: 'cleaning',
+    stepNumber: 5,
+    name: 'Initial Cleaning',
+    shortName: 'Clean',
+    explanation:
+      'Raw seed-cotton enters the rotary cleaner drum where dry leaves, stems, and foreign debris are separated.',
+    stationId: 'cleaner',
+  },
+  {
+    id: 'sorting',
+    stepNumber: 6,
+    name: 'Quality Sorting',
+    shortName: 'Sort',
+    explanation:
+      'Camera-based inspection classifies cotton on the conveyor into accepted clean cotton, damaged cotton, and rejected debris.',
+    stationId: 'sorter',
+  },
+  {
+    id: 'ginning',
+    stepNumber: 7,
+    name: 'Ginning',
+    shortName: 'Gin',
+    explanation:
+      'Seed-cotton enters the saw-gin unit and pneumatic separator to detach pure white lint fibers from cottonseeds.',
+    stationId: 'gin',
+  },
+  {
+    id: 'bale_formation',
+    stepNumber: 8,
+    name: 'Bale Formation',
+    shortName: 'Bale',
+    explanation:
+      'Cleaned cotton lint is compressed inside the hydraulic baler into a dense, strapped bale assigned a batch ID.',
+    stationId: 'baler',
+  },
+  {
+    id: 'storage',
+    stepNumber: 9,
+    name: 'Storage',
+    shortName: 'Store',
+    explanation:
+      'The completed bale transfers to the climate-monitored warehouse bay with verified quality grade and traceability status.',
+    stationId: 'warehouse',
+  },
+];
+
 export const SCENE_WORLD_BOUNDS = {
   terrainWidth: 88,
   terrainDepth: 64,

@@ -11,6 +11,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
+import { ProcessWalkthroughPanel } from '../components/process/ProcessWalkthroughPanel';
 import { GlassCard } from '../components/ui/GlassCard';
 import { MetricTile } from '../components/ui/MetricTile';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -82,7 +83,7 @@ export const ProcessingFacilityView: React.FC = () => {
     <div className="space-y-4">
       <SectionHeader
         title="Autonomous Harvesting, Sorting & Waste Processing"
-        subtitle="7-station cotton ginning facility, AI quality sorting & dead-plant residue segregation"
+        subtitle="9-stage boll-to-bale walkthrough, 7-station ginning facility & dead-plant residue segregation"
         icon={<Factory className="h-4 w-4" />}
         actions={
           <button
@@ -94,6 +95,8 @@ export const ProcessingFacilityView: React.FC = () => {
           </button>
         }
       />
+
+      <ProcessWalkthroughPanel />
 
       {/* Interactive Controls Bar */}
       <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-3">

@@ -13,6 +13,7 @@ import {
   IrrigationMode,
   OperationalEvent,
   ProcessingAndWasteState,
+  ProcessWalkthroughState,
   SatelliteIndicator,
   SystemAlert,
   WeatherStation,
@@ -35,6 +36,7 @@ export interface FarmSnapshotPayload {
   iotSensors: IoTSensorNode[];
   operationalEvents: OperationalEvent[];
   processing: ProcessingAndWasteState;
+  processWalkthrough: ProcessWalkthroughState;
 }
 
 /**

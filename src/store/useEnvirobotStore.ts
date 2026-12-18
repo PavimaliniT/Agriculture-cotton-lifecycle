@@ -15,12 +15,16 @@ import {
   INITIAL_PLANTS,
   INITIAL_PLOTS,
   INITIAL_PROCESSING_STATE,
+  INITIAL_PROCESS_WALKTHROUGH,
   INITIAL_ROBOTS,
   INITIAL_SATELLITE_INDICATOR,
   INITIAL_TRACEABILITY_LOTS,
   INITIAL_WEATHER_STATIONS,
 } from '../simulation/farmDataset';
-import { stepFarmSimulation } from '../simulation/simulationEngine';
+import {
+  clampRobotPositionWithObstacles,
+  stepFarmSimulation,
+} from '../simulation/simulationEngine';
 import {
   AutonomousDrone,
   AutonomousRobot,
@@ -37,6 +41,7 @@ import {
   IrrigationMode,
   OperationalEvent,
   ProcessingAndWasteState,
+  ProcessWalkthroughState,
   SatelliteIndicator,
   SelectedEntity,
   SimulationParams,
@@ -82,14 +87,18 @@ interface EnvirobotState {
   iotSensors: IoTSensorNode[];
   operationalEvents: OperationalEvent[];
   processing: ProcessingAndWasteState;
+  processWalkthrough: ProcessWalkthroughState;
   simulationParams: SimulationParams;
 
   activeLayers: Record<TwinLayerId, boolean>;
   cameraPreset: CameraPresetId;
   cameraFocusRequest: CameraFocusRequest | null;
   cameraZoomRequest: CameraZoomRequest | null;
+  cameraAutoFollow: boolean;
   selectedEntity: SelectedEntity | null;
   selectedPlantId: string | null;
+  activeRobotId: string;
+  inspectorPanelOpen: boolean;
   twinStageExpanded: boolean;
   notifications: SystemToast[];
 
@@ -103,6 +112,25 @@ interface EnvirobotState {
   toggleLayer: (layerId: TwinLayerId) => void;
   setLayer: (layerId: TwinLayerId, value: boolean) => void;
   setTwinStageExpanded: (expanded: boolean) => void;
+  setCameraAutoFollow: (enabled: boolean) => void;
+  setInspectorPanelOpen: (open: boolean) => void;
+  toggleInspectorPanel: () => void;
+  setActiveRobotId: (robotId: string) => void;
+  setTargetPlant: (plantId: string) => void;
+  moveRobotManual: (direction: 'forward' | 'backward' | 'left' | 'right') => void;
+  stopRobotManual: () => void;
+  adjustRobotArm: (delta: number) => void;
+  manualPickBoll: () => void;
+  manualReleaseBoll: () => void;
+
+  playProcess: () => void;
+  pauseProcess: () => void;
+  resumeProcess: () => void;
+  nextProcessStep: () => void;
+  prevProcessStep: () => void;
+  restartProcess: () => void;
+  setProcessStage: (stageIndex: number) => void;
+
   pushNotification: (title: string, detail?: string, tone?: 'success' | 'info') => void;
   dismissNotification: (id: string) => void;
 
@@ -155,14 +183,18 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   iotSensors: INITIAL_IOT_SENSORS,
   operationalEvents: INITIAL_OPERATIONAL_EVENTS,
   processing: INITIAL_PROCESSING_STATE,
+  processWalkthrough: INITIAL_PROCESS_WALKTHROUGH,
   simulationParams: DEFAULT_SIMULATION_PARAMS,
 
   activeLayers: DEFAULT_LAYERS,
   cameraPreset: 'isometric',
   cameraFocusRequest: null,
   cameraZoomRequest: null,
+  cameraAutoFollow: false,
   selectedEntity: { type: 'plot', id: 'plot-a1' },
-  selectedPlantId: INITIAL_PLANTS[0]?.id ?? null,
+  selectedPlantId: 'plot-a1-r0-c2',
+  activeRobotId: 'rob-01',
+  inspectorPanelOpen: true,
   twinStageExpanded: false,
   notifications: [],
 
@@ -186,6 +218,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotSensors: snapshot.iotSensors,
       operationalEvents: snapshot.operationalEvents,
       processing: snapshot.processing,
+      processWalkthrough: snapshot.processWalkthrough,
     });
   },
 
@@ -211,6 +244,8 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotHistory: state.iotHistory,
       operationalEvents: state.operationalEvents,
       processing: state.processing,
+      processWalkthrough: state.processWalkthrough,
+      activeRobotId: state.activeRobotId,
       params: state.simulationParams,
     });
 
@@ -254,12 +289,29 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotSensors: syncedSensors,
       operationalEvents: stepped.operationalEvents,
       processing: stepped.processing,
+      processWalkthrough: stepped.processWalkthrough,
     });
   },
 
-  selectEntity: (entity, focusCamera = true) => {
+  selectEntity: (entity, focusCamera = false) => {
     set({ selectedEntity: entity });
-    if (!entity || !focusCamera) return;
+    if (entity?.type === 'plant') {
+      const state = get();
+      set({
+        selectedPlantId: entity.id,
+        robots: state.robots.map((r) =>
+          r.id === state.activeRobotId ? { ...r, targetPlantId: entity.id } : r
+        ),
+      });
+    } else if (entity?.type === 'plot') {
+      const firstPlant = get().plants.find((pl) => pl.plotId === entity.id);
+      if (firstPlant) set({ selectedPlantId: firstPlant.id });
+    } else if (entity?.type === 'robot') {
+      set({ activeRobotId: entity.id });
+    }
+
+    const shouldFocus = focusCamera || get().cameraAutoFollow;
+    if (!entity || !shouldFocus) return;
 
     const state = get();
     let target: [number, number, number] | null = null;
@@ -334,7 +386,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     }
   },
 
-  selectPlant: (plantId, focusCamera = true) => {
+  selectPlant: (plantId, focusCamera = false) => {
     get().selectEntity({ type: 'plant', id: plantId }, focusCamera);
   },
 
@@ -385,6 +437,274 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     })),
 
   setTwinStageExpanded: (expanded) => set({ twinStageExpanded: expanded }),
+
+  setCameraAutoFollow: (enabled) => set({ cameraAutoFollow: enabled }),
+  setInspectorPanelOpen: (open) => set({ inspectorPanelOpen: open }),
+  toggleInspectorPanel: () => set((s) => ({ inspectorPanelOpen: !s.inspectorPanelOpen })),
+  setActiveRobotId: (robotId) => set({ activeRobotId: robotId }),
+
+  setTargetPlant: (plantId) => {
+    const plant = get().plants.find((p) => p.id === plantId);
+    if (!plant) return;
+    set((state) => ({
+      selectedPlantId: plantId,
+      selectedEntity: { type: 'plant', id: plantId },
+      robots: state.robots.map((r) =>
+        r.id === state.activeRobotId ? { ...r, targetPlantId: plantId } : r
+      ),
+      processWalkthrough: {
+        ...state.processWalkthrough,
+        targetBollLabel: `BOLL-${plant.plotId.slice(-2).toUpperCase()}-R${plant.row + 1}C${plant.col + 1}`,
+        targetBollConfidencePct: plant.cvConfidencePct,
+      },
+    }));
+  },
+
+  moveRobotManual: (direction) => {
+    const state = get();
+    const robot = state.robots.find((r) => r.id === state.activeRobotId);
+    if (!robot) return;
+
+    const moveStep = 0.75;
+    const turnStep = 0.28;
+    let nextX = robot.position[0];
+    let nextZ = robot.position[2];
+    let nextHeading = robot.headingRad;
+    let statusLabel = 'Manual Drive';
+
+    if (direction === 'left') {
+      nextHeading += turnStep;
+      statusLabel = 'Rotating Left';
+    } else if (direction === 'right') {
+      nextHeading -= turnStep;
+      statusLabel = 'Rotating Right';
+    } else if (direction === 'forward') {
+      nextX += Math.sin(robot.headingRad) * moveStep;
+      nextZ += Math.cos(robot.headingRad) * moveStep;
+      statusLabel = 'Moving Forward';
+    } else if (direction === 'backward') {
+      nextX -= Math.sin(robot.headingRad) * moveStep;
+      nextZ -= Math.cos(robot.headingRad) * moveStep;
+      statusLabel = 'Moving Backward';
+    }
+
+    const checked = clampRobotPositionWithObstacles(
+      nextX,
+      nextZ,
+      robot.position[0],
+      robot.position[2]
+    );
+    if (checked.blocked) {
+      statusLabel = 'Boundary / Obstacle Limit';
+    }
+
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === robot.id
+          ? {
+              ...r,
+              position: [checked.x, 0, checked.z],
+              headingRad: nextHeading,
+              speedMs: direction === 'left' || direction === 'right' ? 0 : 1.2,
+              state: 'active',
+              movementStatus: statusLabel,
+            }
+          : r
+      ),
+    }));
+  },
+
+  stopRobotManual: () => {
+    set((s) => ({
+      processing: { ...s.processing, harvestingActive: false },
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: false, isPaused: true },
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? { ...r, speedMs: 0, state: 'idle', armPhase: 'idle', movementStatus: 'Emergency Stopped' }
+          : r
+      ),
+    }));
+    get().pushNotification('Emergency Stop', 'Robot movement & automated steps halted', 'info');
+  },
+
+  adjustRobotArm: (delta) => {
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              armHeight: Number(Math.min(1, Math.max(0, r.armHeight + delta)).toFixed(2)),
+              movementStatus: delta > 0 ? 'Arm Raised' : 'Arm Lowered',
+            }
+          : r
+      ),
+    }));
+  },
+
+  manualPickBoll: () => {
+    const state = get();
+    const robot = state.robots.find((r) => r.id === state.activeRobotId);
+    if (!robot) return;
+    if (robot.gripperHoldingBoll) {
+      get().pushNotification('Gripper Full', 'Release the gripped cotton boll into the container first', 'info');
+      return;
+    }
+
+    // Find nearest plant with openBolls within 3.2m (preferring selected targetPlantId)
+    let chosenPlant: CottonPlantRecord | null = null;
+    let bestDist = Infinity;
+
+    for (const pl of state.plants) {
+      if (pl.openBolls <= 0) continue;
+      const plot = state.plots.find((p) => p.id === pl.plotId);
+      if (!plot) continue;
+      const wx = plot.position[0] + pl.position[0];
+      const wz = plot.position[2] + pl.position[2];
+      const d = Math.hypot(wx - robot.position[0], wz - robot.position[2]);
+      const effectiveD = pl.id === robot.targetPlantId ? d * 0.75 : d;
+      if (d <= 3.5 && effectiveD < bestDist) {
+        bestDist = effectiveD;
+        chosenPlant = pl;
+      }
+    }
+
+    if (!chosenPlant) {
+      get().pushNotification(
+        'No Mature Boll in Reach',
+        'Move the robot within 3.5m of a mature cotton plant with open bolls',
+        'info'
+      );
+      return;
+    }
+
+    set((s) => ({
+      selectedPlantId: chosenPlant!.id,
+      plants: s.plants.map((pl) =>
+        pl.id === chosenPlant!.id
+          ? { ...pl, openBolls: pl.openBolls - 1, pickedBolls: pl.pickedBolls + 1 }
+          : pl
+      ),
+      robots: s.robots.map((r) =>
+        r.id === robot.id
+          ? {
+              ...r,
+              armHeight: 0.3,
+              armPhase: 'gripping',
+              gripperHoldingBoll: true,
+              targetPlantId: chosenPlant!.id,
+              movementStatus: `Picked Boll from ${chosenPlant!.id.slice(-5)}`,
+            }
+          : r
+      ),
+    }));
+    get().pushNotification(
+      'Mature Boll Picked',
+      `Gripped 1 open boll (immature bolls left untouched); click Release to store`,
+      'success'
+    );
+  },
+
+  manualReleaseBoll: () => {
+    const state = get();
+    const robot = state.robots.find((r) => r.id === state.activeRobotId);
+    if (!robot || !robot.gripperHoldingBoll) {
+      get().pushNotification('Gripper Empty', 'Pick a mature cotton boll before releasing into hopper', 'info');
+      return;
+    }
+
+    const pickedKg = 4.2;
+    const targetPlant = state.plants.find((p) => p.id === robot.targetPlantId);
+    const targetPlotId = targetPlant?.plotId ?? robot.assignedPlotId;
+
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === robot.id
+          ? {
+              ...r,
+              armHeight: 0.85,
+              armPhase: 'idle',
+              gripperHoldingBoll: false,
+              payloadKg: Number(Math.min(r.payloadMaxKg, r.payloadKg + pickedKg).toFixed(1)),
+              bollsPickedSession: r.bollsPickedSession + 1,
+              movementStatus: 'Transferred to Hopper',
+            }
+          : r
+      ),
+      plots: s.plots.map((p) =>
+        p.id === targetPlotId
+          ? { ...p, harvestedKg: Number((p.harvestedKg + pickedKg).toFixed(1)) }
+          : p
+      ),
+      processing: {
+        ...s.processing,
+        totalHarvestedKg: Number((s.processing.totalHarvestedKg + pickedKg).toFixed(1)),
+        hopperInputKg: Number((s.processing.hopperInputKg + pickedKg).toFixed(1)),
+      },
+    }));
+    get().pushNotification('Cotton Collected', '+4.2 kg transferred into collection hopper', 'success');
+  },
+
+  playProcess: () =>
+    set((s) => ({
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false },
+    })),
+
+  pauseProcess: () =>
+    set((s) => ({
+      processWalkthrough: { ...s.processWalkthrough, isPaused: true },
+    })),
+
+  resumeProcess: () =>
+    set((s) => ({
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false },
+    })),
+
+  nextProcessStep: () =>
+    set((s) => {
+      const nextIdx = Math.min(8, s.processWalkthrough.stageIndex + 1);
+      return {
+        processWalkthrough: {
+          ...s.processWalkthrough,
+          stageIndex: nextIdx,
+          stageProgressPct: 0,
+          isPlaying: false,
+          isPaused: false,
+          subActionLabel: `Step ${nextIdx + 1}/9 Ready for Inspection`,
+        },
+      };
+    }),
+
+  prevProcessStep: () =>
+    set((s) => {
+      const prevIdx = Math.max(0, s.processWalkthrough.stageIndex - 1);
+      return {
+        processWalkthrough: {
+          ...s.processWalkthrough,
+          stageIndex: prevIdx,
+          stageProgressPct: 0,
+          isPlaying: false,
+          isPaused: false,
+          subActionLabel: `Step ${prevIdx + 1}/9 Ready for Inspection`,
+        },
+      };
+    }),
+
+  restartProcess: () =>
+    set({
+      processWalkthrough: { ...INITIAL_PROCESS_WALKTHROUGH, isPlaying: false, isPaused: false },
+    }),
+
+  setProcessStage: (stageIndex) =>
+    set((s) => ({
+      processWalkthrough: {
+        ...s.processWalkthrough,
+        stageIndex: Math.min(8, Math.max(0, stageIndex)),
+        stageProgressPct: 0,
+        isPlaying: false,
+        isPaused: false,
+        subActionLabel: `Inspecting Stage ${stageIndex + 1}/9`,
+      },
+    })),
 
   pushNotification: (title, detail, tone = 'success') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -698,6 +1018,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotSensors: INITIAL_IOT_SENSORS,
       operationalEvents: INITIAL_OPERATIONAL_EVENTS,
       processing: INITIAL_PROCESSING_STATE,
+      processWalkthrough: INITIAL_PROCESS_WALKTHROUGH,
       simulationParams: DEFAULT_SIMULATION_PARAMS,
     });
     get().pushNotification('Simulation Reset', 'All plots, fleet & lifecycle records restored', 'info');

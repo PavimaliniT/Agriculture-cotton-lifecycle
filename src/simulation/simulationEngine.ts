@@ -13,11 +13,42 @@ import {
   OperationalEvent,
   PlotHealthStatus,
   ProcessingAndWasteState,
+  ProcessWalkthroughState,
   SimulationParams,
   WeatherStation,
 } from '../types';
 
 const clamp = (val: number, min: number, max: number) => Math.min(max, Math.max(min, val));
+
+const SOLID_OBSTACLES: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { minX: -26.8, maxX: -19.2, minZ: -15.2, maxZ: -6.8 }, // Solar Charging Dock
+  { minX: -26.8, maxX: -17.5, minZ: 6.5, maxZ: 18.5 }, // Water Reservoir & Pump House
+  { minX: -30.2, maxX: -24.8, minZ: -7.0, maxZ: -2.0 }, // Service Shed
+  { minX: 18.5, maxX: 27.5, minZ: 6.0, maxZ: 16.0 }, // Collection Hub
+  { minX: 17.2, maxX: 25.0, minZ: -19.0, maxZ: -11.0 }, // Drone Launch Port
+  { minX: 27.5, maxX: 35.8, minZ: -13.5, maxZ: 16.5 }, // 7-Station Processing Facility
+  { minX: 19.2, maxX: 26.8, minZ: 19.0, maxZ: 24.0 }, // Compost & Residue Unit
+];
+
+export function clampRobotPositionWithObstacles(
+  nextX: number,
+  nextZ: number,
+  prevX: number,
+  prevZ: number
+): { x: number; z: number; blocked: boolean } {
+  const cx = clamp(nextX, -26.5, 26.5);
+  const cz = clamp(nextZ, -21.5, 21.5);
+  const hitBorder = cx !== nextX || cz !== nextZ;
+
+  const hitsObstacle = SOLID_OBSTACLES.some(
+    (b) => cx >= b.minX && cx <= b.maxX && cz >= b.minZ && cz <= b.maxZ
+  );
+
+  if (hitsObstacle) {
+    return { x: prevX, z: prevZ, blocked: true };
+  }
+  return { x: cx, z: cz, blocked: hitBorder };
+}
 
 function formatClock(elapsedSec: number): string {
   const baseSeconds = 9 * 3600 + 40 * 60 + Math.floor(elapsedSec);
@@ -116,6 +147,8 @@ export interface SimulationStepInput {
   iotHistory: IoTHistorySample[];
   operationalEvents: OperationalEvent[];
   processing: ProcessingAndWasteState;
+  processWalkthrough: ProcessWalkthroughState;
+  activeRobotId: string;
   params: SimulationParams;
 }
 
@@ -132,6 +165,7 @@ export interface SimulationStepOutput {
   iotHistory: IoTHistorySample[];
   operationalEvents: OperationalEvent[];
   processing: ProcessingAndWasteState;
+  processWalkthrough: ProcessWalkthroughState;
 }
 
 /**
@@ -155,6 +189,8 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     iotHistory,
     operationalEvents,
     processing,
+    processWalkthrough,
+    activeRobotId,
     params,
   } = input;
 
@@ -245,6 +281,7 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     sortingBreakdown: { ...processing.sortingBreakdown },
     stations: processing.stations.map((st) => ({ ...st })),
   };
+  let nextWalkthrough: ProcessWalkthroughState = { ...processWalkthrough };
   const newEvents: OperationalEvent[] = [];
 
   const speedFactor =
@@ -499,7 +536,11 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
       }
     }
 
-    // Standard patrol behavior for weeder / sprayer
+    // Standard patrol behavior ONLY when explicitly active
+    if (!nextProcessing.harvestingActive) {
+      return robot;
+    }
+
     const angularSpeed = 0.28 * speedFactor * (robot.role === 'weeder' ? 1.25 : 1.0);
     const t = elapsedSec * angularSpeed + robot.phaseOffset;
     const rx = robot.patrolRadius[0];
@@ -663,13 +704,142 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     };
   }
 
+  // 9-Stage Guided Boll-to-Bale Process Walkthrough Animation
+  let finalRobots = nextRobots;
+  if (nextWalkthrough.isPlaying && !nextWalkthrough.isPaused) {
+    const prevPct = nextWalkthrough.stageProgressPct;
+    const nextPct = clamp(prevPct + dtSec * 24, 0, 100);
+    nextWalkthrough.stageProgressPct = Number(nextPct.toFixed(1));
+
+    const demoRobot = finalRobots.find((r) => r.id === activeRobotId) ?? finalRobots[0];
+    const targetPlant =
+      nextPlants.find((pl) => pl.id === demoRobot?.targetPlantId) ??
+      nextPlants.find((pl) => pl.openBolls > 0) ??
+      nextPlants[0];
+    const targetPlot = targetPlant
+      ? nextPlots.find((p) => p.id === targetPlant.plotId)
+      : nextPlots[0];
+
+    if (nextWalkthrough.stageIndex === 0) {
+      nextWalkthrough.subActionLabel = `AI Vision: Open Boll Highlighted (${nextWalkthrough.targetBollConfidencePct}% conf.)`;
+    } else if (nextWalkthrough.stageIndex === 1 && demoRobot && targetPlant && targetPlot) {
+      const destX = targetPlot.position[0] + targetPlant.position[0] + 0.55;
+      const destZ = targetPlot.position[2] + targetPlant.position[2];
+      const dx = destX - demoRobot.position[0];
+      const dz = destZ - demoRobot.position[2];
+      const dist = Math.hypot(dx, dz);
+      const step = Math.min(dist, dtSec * 2.2);
+      const nx = dist > 0.05 ? demoRobot.position[0] + (dx / dist) * step : destX;
+      const nz = dist > 0.05 ? demoRobot.position[2] + (dz / dist) * step : destZ;
+      finalRobots = finalRobots.map((r) =>
+        r.id === demoRobot.id
+          ? {
+              ...r,
+              position: [nx, 0, nz],
+              movementStatus: dist > 0.1 ? 'Demo Positioning' : 'Aligned at Plant',
+              armPhase: 'idle',
+            }
+          : r
+      );
+      nextWalkthrough.subActionLabel =
+        dist > 0.1
+          ? `Approaching ${targetPlant.id.slice(-5)} (${dist.toFixed(1)}m away)`
+          : `Aligned beside ${targetPlant.id.slice(-5)}`;
+    } else if (nextWalkthrough.stageIndex === 2 && demoRobot && targetPlant) {
+      if (nextPct < 35) {
+        nextWalkthrough.subActionLabel = 'Action 1/3: Lowering robotic arm toward mature boll';
+        finalRobots = finalRobots.map((r) =>
+          r.id === demoRobot.id
+            ? { ...r, armHeight: 0.35, armPhase: 'lowering', movementStatus: 'Arm Lowering' }
+            : r
+        );
+      } else if (nextPct < 70) {
+        nextWalkthrough.subActionLabel = 'Action 2/3: Gripping mature white cotton boll';
+        finalRobots = finalRobots.map((r) =>
+          r.id === demoRobot.id
+            ? { ...r, armHeight: 0.28, armPhase: 'gripping', movementStatus: 'Gripping Boll' }
+            : r
+        );
+      } else {
+        nextWalkthrough.subActionLabel = 'Action 3/3: Detaching mature boll (immature left untouched)';
+        const justPicked = prevPct < 70;
+        if (justPicked && targetPlant.openBolls > 0) {
+          nextPlants = nextPlants.map((pl) =>
+            pl.id === targetPlant.id
+              ? { ...pl, openBolls: pl.openBolls - 1, pickedBolls: pl.pickedBolls + 1 }
+              : pl
+          );
+        }
+        finalRobots = finalRobots.map((r) =>
+          r.id === demoRobot.id
+            ? {
+                ...r,
+                armHeight: 0.52,
+                armPhase: 'detaching',
+                gripperHoldingBoll: true,
+                movementStatus: 'Detaching Mature Boll',
+              }
+            : r
+        );
+      }
+    } else if (nextWalkthrough.stageIndex === 3 && demoRobot) {
+      nextWalkthrough.subActionLabel = 'Transferring detached boll into collection hopper';
+      const justDeposited = prevPct < 65 && nextPct >= 65;
+      if (justDeposited) {
+        const pickedKg = 4.2;
+        nextProcessing.totalHarvestedKg = Number((nextProcessing.totalHarvestedKg + pickedKg).toFixed(1));
+        nextProcessing.hopperInputKg = Number((nextProcessing.hopperInputKg + pickedKg).toFixed(1));
+        if (targetPlot) {
+          nextPlots = nextPlots.map((p) =>
+            p.id === targetPlot.id ? { ...p, harvestedKg: Number((p.harvestedKg + pickedKg).toFixed(1)) } : p
+          );
+        }
+      }
+      finalRobots = finalRobots.map((r) =>
+        r.id === demoRobot.id
+          ? {
+              ...r,
+              armHeight: 0.88,
+              armPhase: nextPct < 65 ? 'transferring' : 'idle',
+              gripperHoldingBoll: nextPct < 65,
+              payloadKg: justDeposited ? Number((r.payloadKg + 4.2).toFixed(1)) : r.payloadKg,
+              bollsPickedSession: justDeposited ? r.bollsPickedSession + 1 : r.bollsPickedSession,
+              movementStatus: 'Stationary',
+            }
+          : r
+      );
+    } else if (nextWalkthrough.stageIndex === 4) {
+      nextWalkthrough.subActionLabel = 'Initial Cleaning: Separating dry leaves & stems from raw cotton';
+    } else if (nextWalkthrough.stageIndex === 5) {
+      nextWalkthrough.subActionLabel = 'Quality Sorting: Camera gate separating clean vs. damaged cotton';
+    } else if (nextWalkthrough.stageIndex === 6) {
+      nextWalkthrough.subActionLabel = 'Ginning: Saw gin & cyclone detaching white lint from seeds';
+    } else if (nextWalkthrough.stageIndex === 7) {
+      nextWalkthrough.subActionLabel = `Bale Formation: Compressing lint into batch ${nextWalkthrough.activeBatchId}`;
+    } else if (nextWalkthrough.stageIndex === 8) {
+      nextWalkthrough.subActionLabel = `Storage: Moving verified bale ${nextWalkthrough.activeBatchId} to Warehouse`;
+    }
+
+    if (nextPct >= 100) {
+      if (nextWalkthrough.stageIndex < 8) {
+        nextWalkthrough.stageIndex += 1;
+        nextWalkthrough.stageProgressPct = 0;
+      } else {
+        nextWalkthrough.isPlaying = false;
+        nextWalkthrough.isPaused = false;
+        nextWalkthrough.stageProgressPct = 100;
+        nextWalkthrough.subActionLabel = 'Walkthrough Complete · Bale Stored & Traceable';
+      }
+    }
+  }
+
   const mergedEvents =
     newEvents.length > 0 ? [...newEvents, ...operationalEvents].slice(0, 20) : operationalEvents;
 
   return {
     plots: nextPlots,
     plants: nextPlants,
-    robots: nextRobots,
+    robots: finalRobots,
     drones: nextDrones,
     weatherStations: nextWeather,
     collectionHub: nextCollectionHub,
@@ -679,5 +849,6 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     iotHistory: nextIotHistory,
     operationalEvents: mergedEvents,
     processing: nextProcessing,
+    processWalkthrough: nextWalkthrough,
   };
 }

@@ -19,6 +19,13 @@ export interface MachineHealth {
   healthStatus: 'nominal' | 'service_soon';
 }
 
+export type ArmPickingPhase =
+  | 'idle'
+  | 'lowering'
+  | 'gripping'
+  | 'detaching'
+  | 'transferring';
+
 export interface AutonomousRobot {
   id: string;
   callsign: string;
@@ -34,6 +41,10 @@ export interface AutonomousRobot {
   speedMs: number;
   position: [number, number, number];
   headingRad: number;
+  armHeight: number; // 0 (lowered) to 1 (raised)
+  gripperHoldingBoll: boolean;
+  armPhase: ArmPickingPhase;
+  movementStatus: string;
   patrolCenter: [number, number, number];
   patrolRadius: [number, number];
   phaseOffset: number;

@@ -123,6 +123,28 @@ export interface ProcessingAndWasteState {
   stations: ProcessingStationState[];
 }
 
+export type ProcessWalkthroughStageId =
+  | 'detection'
+  | 'positioning'
+  | 'picking'
+  | 'collection'
+  | 'cleaning'
+  | 'sorting'
+  | 'ginning'
+  | 'bale_formation'
+  | 'storage';
+
+export interface ProcessWalkthroughState {
+  stageIndex: number; // 0..8
+  isPlaying: boolean;
+  isPaused: boolean;
+  stageProgressPct: number; // 0..100 within current stage
+  subActionLabel: string;
+  targetBollLabel: string;
+  targetBollConfidencePct: number;
+  activeBatchId: string;
+}
+
 export interface SimulationParams {
   timeScale: number; // 0 = paused, 1 = realtime, 5 = fast, 15 = rapid
   irrigationBoostPct: number; // -30 to +40

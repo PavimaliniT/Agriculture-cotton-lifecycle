@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { GROWTH_STAGE_META } from '../config/sceneConfig';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
+import { ProcessWalkthroughPanel } from '../components/process/ProcessWalkthroughPanel';
+import { ManualRobotControlPanel } from '../components/robots/ManualRobotControlPanel';
 import { GlassCard } from '../components/ui/GlassCard';
 import { MetricTile } from '../components/ui/MetricTile';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -86,6 +88,10 @@ export const OverviewDashboard: React.FC = () => {
           accentColor="amber"
         />
       </div>
+
+      {/* 9-Stage Boll Process Walkthrough & Manual Robot Control */}
+      <ProcessWalkthroughPanel />
+      <ManualRobotControlPanel />
 
       {/* Interactive Plot Status Matrix */}
       <GlassCard className="p-3.5">
@@ -200,7 +206,7 @@ export const OverviewDashboard: React.FC = () => {
                     type="button"
                     onClick={() => {
                       const type = alert.targetEntityId!.startsWith('rob') ? 'robot' : 'plot';
-                      selectEntity({ type, id: alert.targetEntityId! });
+                      selectEntity({ type, id: alert.targetEntityId! }, true);
                     }}
                     className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
                     title="Focus in 3D"

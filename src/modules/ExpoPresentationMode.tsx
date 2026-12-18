@@ -28,8 +28,8 @@ interface ExpoChapter {
 export const ExpoPresentationMode: React.FC = () => {
   const navigate = useNavigate();
   const [chapterIdx, setChapterIdx] = useState(0);
-  const [autoTour, setAutoTour] = useState(true);
-  const [autoOrbit, setAutoOrbit] = useState(true);
+  const [autoTour, setAutoTour] = useState(false);
+  const [autoOrbit, setAutoOrbit] = useState(false);
 
   const plots = useEnvirobotStore((s) => s.plots);
   const robots = useEnvirobotStore((s) => s.robots);
@@ -40,11 +40,9 @@ export const ExpoPresentationMode: React.FC = () => {
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const setLayer = useEnvirobotStore((s) => s.setLayer);
   const launchDroneMission = useEnvirobotStore((s) => s.launchDroneMission);
-  const updateSimulationParams = useEnvirobotStore((s) => s.updateSimulationParams);
 
   const enterChapter = useCallback(
     (idx: number) => {
-      updateSimulationParams({ timeScale: 2 });
       if (idx === 0) {
         setLayer('vegetationNdvi', false);
         setLayer('maturityOverlay', false);
@@ -76,7 +74,7 @@ export const ExpoPresentationMode: React.FC = () => {
         selectEntity({ type: 'collection_hub', id: 'hub-01' }, true);
       }
     },
-    [launchDroneMission, selectEntity, setCameraPreset, setLayer, updateSimulationParams]
+    [launchDroneMission, selectEntity, setCameraPreset, setLayer]
   );
 
   const chapters: ExpoChapter[] = [

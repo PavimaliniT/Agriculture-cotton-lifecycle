@@ -7,6 +7,7 @@ interface CottonPlantProps {
   plant: CottonPlantRecord;
   isSelected: boolean;
   isTargetedByRobot: boolean;
+  highlightTargetBoll?: boolean;
   showStressPin: boolean;
   onSelect: () => void;
 }
@@ -107,7 +108,14 @@ const CottonFlower: React.FC<{ position: [number, number, number]; pink?: boolea
 );
 
 export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
-  ({ plant, isSelected, isTargetedByRobot, showStressPin, onSelect }) => {
+  ({
+    plant,
+    isSelected,
+    isTargetedByRobot,
+    highlightTargetBoll = false,
+    showStressPin,
+    onSelect,
+  }) => {
     const {
       stage,
       position,
@@ -308,7 +316,15 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
           {stage === 'boll_open' && (
             <>
               {OPEN_BOLL_SLOTS.slice(0, openBolls).map(([bx, by, bz], idx) => (
-                <OpenCottonBoll key={`open-${idx}`} position={[bx, by, bz]} />
+                <group key={`open-${idx}`}>
+                  <OpenCottonBoll position={[bx, by, bz]} />
+                  {highlightTargetBoll && idx === 0 && (
+                    <mesh position={[bx, by, bz]}>
+                      <sphereGeometry args={[0.16, 12, 10]} />
+                      <meshBasicMaterial color="#0ea5e9" wireframe transparent opacity={0.85} />
+                    </mesh>
+                  )}
+                </group>
               ))}
               {UNOPENED_BOLL_SLOTS.slice(0, unopenedBolls).map(([bx, by, bz], idx) => (
                 <mesh

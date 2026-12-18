@@ -21,6 +21,7 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const allPlants = useEnvirobotStore((s) => s.plants);
   const robots = useEnvirobotStore((s) => s.robots);
   const harvestSchedule = useEnvirobotStore((s) => s.harvestSchedule);
+  const processWalkthrough = useEnvirobotStore((s) => s.processWalkthrough);
 
   const isHarvestingPlot = harvestSchedule.some(
     (h) => h.plotId === plot.id && h.status === 'in_progress'
@@ -159,6 +160,9 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
           plant={plant}
           isSelected={selectedEntity?.type === 'plant' && selectedPlantId === plant.id}
           isTargetedByRobot={targetedPlantIds.has(plant.id)}
+          highlightTargetBoll={
+            processWalkthrough.stageIndex === 0 && targetedPlantIds.has(plant.id)
+          }
           showStressPin={activeLayers.stressOverlay || plot.status !== 'optimal'}
           onSelect={() => selectPlant(plant.id)}
         />

@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
   Camera,
+  ChevronDown,
+  ChevronUp,
+  Compass,
   Layers,
   Maximize2,
   Minimize2,
@@ -10,6 +13,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  BOLL_PROCESS_STAGES,
   CAMERA_PRESETS,
   GROWTH_STAGE_META,
   PLANT_ANOMALY_META,
@@ -23,16 +27,28 @@ interface TwinOverlayControlsProps {
   isFullTwinRoute: boolean;
 }
 
+const GLASS_PANEL_STYLE: React.CSSProperties = {
+  background: 'rgba(20, 30, 25, 0.38)',
+  backdropFilter: 'blur(14px)',
+  WebkitBackdropFilter: 'blur(14px)',
+  border: '1px solid rgba(255, 255, 255, 0.2)',
+  boxShadow: '0 8px 28px rgba(10, 20, 15, 0.22)',
+};
+
 export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFullTwinRoute }) => {
   const [layersOpen, setLayersOpen] = useState(false);
 
   const cameraPreset = useEnvirobotStore((s) => s.cameraPreset);
   const setCameraPreset = useEnvirobotStore((s) => s.setCameraPreset);
   const zoomCamera = useEnvirobotStore((s) => s.zoomCamera);
+  const cameraAutoFollow = useEnvirobotStore((s) => s.cameraAutoFollow);
+  const setCameraAutoFollow = useEnvirobotStore((s) => s.setCameraAutoFollow);
   const activeLayers = useEnvirobotStore((s) => s.activeLayers);
   const toggleLayer = useEnvirobotStore((s) => s.toggleLayer);
   const twinStageExpanded = useEnvirobotStore((s) => s.twinStageExpanded);
   const setTwinStageExpanded = useEnvirobotStore((s) => s.setTwinStageExpanded);
+  const inspectorPanelOpen = useEnvirobotStore((s) => s.inspectorPanelOpen);
+  const toggleInspectorPanel = useEnvirobotStore((s) => s.toggleInspectorPanel);
 
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
@@ -40,14 +56,29 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   const plants = useEnvirobotStore((s) => s.plants);
   const iotSensors = useEnvirobotStore((s) => s.iotSensors);
   const robots = useEnvirobotStore((s) => s.robots);
+  const activeRobotId = useEnvirobotStore((s) => s.activeRobotId);
   const drones = useEnvirobotStore((s) => s.drones);
   const weatherStations = useEnvirobotStore((s) => s.weatherStations);
   const chargingStation = useEnvirobotStore((s) => s.chargingStation);
   const collectionHub = useEnvirobotStore((s) => s.collectionHub);
   const processing = useEnvirobotStore((s) => s.processing);
+  const processWalkthrough = useEnvirobotStore((s) => s.processWalkthrough);
+
+  const activeRobot = robots.find((r) => r.id === activeRobotId) ?? robots[0];
+  const currentStage = BOLL_PROCESS_STAGES[processWalkthrough.stageIndex] ?? BOLL_PROCESS_STAGES[0];
+  const targetPlant =
+    plants.find((p) => p.id === activeRobot?.targetPlantId) ??
+    plants.find((p) => p.openBolls > 0) ??
+    plants[0];
 
   const renderSelectedInspector = () => {
-    if (!selectedEntity) return null;
+    if (!selectedEntity) {
+      return (
+        <div className="text-[11px] text-slate-100/90">
+          Select any plot, plant, sensor, robot, or processing station in 3D to inspect details.
+        </div>
+      );
+    }
 
     if (selectedEntity.type === 'plant') {
       const plant = plants.find((pl) => pl.id === selectedEntity.id);
@@ -57,36 +88,31 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">
+            <span className="font-mono text-xs font-bold text-emerald-200">
               PLANT R{plant.row + 1}·C{plant.col + 1} ({plant.plotId.toUpperCase()})
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1 text-[11px] font-medium text-slate-600">
-            Stage: <span className="text-slate-900">{stageMeta.label}</span>
-            {plant.isDeadPlant && (
-              <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-900">
-                {plant.residueStatus.replace(/_/g, ' ').toUpperCase()}
-              </span>
-            )}
+          <div className="mt-0.5 text-[11px] text-white/85">
+            Stage: <span className="font-semibold text-white">{stageMeta.label}</span>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Bolls (O/U/Dmg/Dry)</div>
-              <div className="font-semibold text-slate-900">
-                {plant.openBolls}/{plant.unopenedBolls}/{plant.damagedBolls}/{plant.driedBolls}
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Bolls O/U/D</div>
+              <div className="font-semibold text-white">
+                {plant.openBolls}/{plant.unopenedBolls}/{plant.damagedBolls}
               </div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Readiness</div>
-              <div className="font-semibold text-emerald-700">{plant.maturityPct}%</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Readiness</div>
+              <div className="font-semibold text-emerald-200">{plant.maturityPct}%</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Health</div>
-              <div className="truncate font-semibold" style={{ color: anomalyMeta.color }}>
-                {plant.anomaly === 'none' ? 'Healthy' : 'Watch'}
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Health</div>
+              <div className="truncate font-semibold text-amber-200">
+                {plant.anomaly === 'none' ? 'Healthy' : anomalyMeta.label}
               </div>
             </div>
           </div>
@@ -102,33 +128,33 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">
+            <span className="font-mono text-xs font-bold text-emerald-200">
               PLOT {plot.code} · {plot.name}
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600">
+          <div className="mt-0.5 flex items-center justify-between text-[10px] text-white/80">
             <span>
-              {plot.areaHectares} Ha · {plantCount} Cotton Plants
+              {plot.areaHectares} Ha · {plantCount} Plants
             </span>
-            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-emerald-800">
+            <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono uppercase text-emerald-200">
               {plot.status}
             </span>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Growth Stage</div>
-              <div className="font-semibold text-slate-900">{meta.shortLabel}</div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Stage</div>
+              <div className="font-semibold text-white">{meta.shortLabel}</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Maturity</div>
-              <div className="font-semibold text-emerald-700">{plot.harvestReadinessPct}%</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Maturity</div>
+              <div className="font-semibold text-emerald-200">{plot.harvestReadinessPct}%</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Soil Moisture</div>
-              <div className="font-semibold text-sky-700">{plot.soil.moisturePct}%</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Moisture</div>
+              <div className="font-semibold text-sky-200">{plot.soil.moisturePct}%</div>
             </div>
           </div>
         </div>
@@ -141,112 +167,22 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-sky-800">
+            <span className="font-mono text-xs font-bold text-sky-200">
               {sensor.code} · {sensor.name}
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">{sensor.locationLabel}</div>
-          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Live Reading</div>
-              <div className="font-semibold text-emerald-700">{sensor.primaryReading}</div>
+          <div className="mt-0.5 text-[10px] text-white/80">{sensor.locationLabel}</div>
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Reading</div>
+              <div className="font-semibold text-emerald-200">{sensor.primaryReading}</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Status / Detail</div>
-              <div className="font-semibold text-slate-800">{sensor.secondaryReading}</div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (selectedEntity.type === 'robot') {
-      const robot = robots.find((r) => r.id === selectedEntity.id);
-      if (!robot) return null;
-      return (
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">{robot.callsign}</span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-1 text-[11px] text-slate-600">{robot.currentTaskLabel}</div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Role</div>
-              <div className="capitalize font-semibold text-slate-900">{robot.role}</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">State</div>
-              <div className="capitalize font-semibold text-emerald-700">
-                {robot.state.replace(/_/g, ' ')}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Battery</div>
-              <div className="font-semibold text-amber-700">{Math.round(robot.batteryPct)}%</div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (selectedEntity.type === 'drone') {
-      const drone = drones.find((d) => d.id === selectedEntity.id);
-      if (!drone) return null;
-      return (
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-sky-800">{drone.callsign}</span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">State</div>
-              <div className="capitalize font-semibold text-emerald-700">{drone.state}</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Altitude</div>
-              <div className="font-semibold text-slate-900">{drone.altitudeM.toFixed(1)} m</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Battery</div>
-              <div className="font-semibold text-amber-700">{Math.round(drone.batteryPct)}%</div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (selectedEntity.type === 'weather_station') {
-      const ws = weatherStations.find((w) => w.id === selectedEntity.id);
-      if (!ws) return null;
-      return (
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-sky-800">{ws.name}</span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Temp</div>
-              <div className="font-semibold text-amber-700">{ws.airTempC}°C</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">RH</div>
-              <div className="font-semibold text-sky-700">{ws.humidityPct}%</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Wind</div>
-              <div className="font-semibold text-slate-900">{ws.windSpeedKmh} km/h</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Detail</div>
+              <div className="font-semibold text-white">{sensor.secondaryReading}</div>
             </div>
           </div>
         </div>
@@ -264,31 +200,28 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-sky-800">
-              IRRIGATION PUMP &amp; PIPE NETWORK
+            <span className="font-mono text-xs font-bold text-sky-200">
+              IRRIGATION PUMP &amp; PIPELINE
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">
-            Active Drip Plots:{' '}
-            <span className="font-semibold text-sky-800">
-              {activeIrrPlots.length > 0 ? activeIrrPlots.join(', ') : 'Standby'}
-            </span>
+          <div className="mt-0.5 text-[10px] text-white/85">
+            Active Zones: {activeIrrPlots.length > 0 ? activeIrrPlots.join(', ') : 'Standby'}
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Flow Rate</div>
-              <div className="font-semibold text-sky-700">142 L/m</div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Flow</div>
+              <div className="font-semibold text-sky-200">142 L/m</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Pressure</div>
-              <div className="font-semibold text-slate-900">2.4 bar</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Pressure</div>
+              <div className="font-semibold text-white">2.4 bar</div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Reservoir</div>
-              <div className="font-semibold text-emerald-700">88%</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Reservoir</div>
+              <div className="font-semibold text-emerald-200">88%</div>
             </div>
           </div>
         </div>
@@ -301,30 +234,28 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">
-              {station.name}
-            </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <span className="font-mono text-xs font-bold text-emerald-200">{station.name}</span>
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1 text-[11px] text-slate-600">{station.description}</div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">State</div>
-              <div className="uppercase font-semibold text-emerald-700">
+          <div className="mt-0.5 text-[10px] text-white/80">{station.description}</div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">State</div>
+              <div className="uppercase font-semibold text-emerald-200">
                 {station.operationalState}
               </div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Quantity</div>
-              <div className="font-semibold text-sky-700">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Qty</div>
+              <div className="font-semibold text-sky-200">
                 {station.quantityAtStationKg.toFixed(1)} kg
               </div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Rate</div>
-              <div className="font-semibold text-slate-900">{station.throughputKgHr} kg/h</div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Rate</div>
+              <div className="font-semibold text-white">{station.throughputKgHr} kg/h</div>
             </div>
           </div>
         </div>
@@ -335,25 +266,115 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">
-              COMPOST &amp; RESIDUE SEGREGATION UNIT
+            <span className="font-mono text-xs font-bold text-emerald-200">
+              COMPOST &amp; RESIDUE UNIT
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Composted Healthy</div>
-              <div className="font-semibold text-emerald-700">
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Composted</div>
+              <div className="font-semibold text-emerald-200">
                 {processing.compostedResidueKg.toFixed(1)} kg
               </div>
             </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Diseased Segregated</div>
-              <div className="font-semibold text-rose-700">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Segregated</div>
+              <div className="font-semibold text-rose-200">
                 {processing.segregatedDiseasedKg.toFixed(1)} kg
               </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedEntity.type === 'robot') {
+      const robot = robots.find((r) => r.id === selectedEntity.id);
+      if (!robot) return null;
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-emerald-200">{robot.callsign}</span>
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-0.5 text-[10px] text-white/85">{robot.movementStatus}</div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Pos (X,Z)</div>
+              <div className="font-semibold text-white">
+                {robot.position[0].toFixed(1)}, {robot.position[2].toFixed(1)}
+              </div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Arm</div>
+              <div className="font-semibold text-sky-200">{Math.round(robot.armHeight * 100)}%</div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Battery</div>
+              <div className="font-semibold text-amber-200">{Math.round(robot.batteryPct)}%</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedEntity.type === 'drone') {
+      const drone = drones.find((d) => d.id === selectedEntity.id);
+      if (!drone) return null;
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-sky-200">{drone.callsign}</span>
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">State</div>
+              <div className="capitalize font-semibold text-emerald-200">{drone.state}</div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Alt</div>
+              <div className="font-semibold text-white">{drone.altitudeM.toFixed(1)} m</div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Battery</div>
+              <div className="font-semibold text-amber-200">{Math.round(drone.batteryPct)}%</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedEntity.type === 'weather_station') {
+      const ws = weatherStations.find((w) => w.id === selectedEntity.id);
+      if (!ws) return null;
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-sky-200">{ws.name}</span>
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Temp</div>
+              <div className="font-semibold text-amber-200">{ws.airTempC}°C</div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">RH</div>
+              <div className="font-semibold text-sky-200">{ws.humidityPct}%</div>
+            </div>
+            <div className="rounded-lg bg-black/25 p-1.5">
+              <div className="text-white/60">Wind</div>
+              <div className="font-semibold text-white">{ws.windSpeedKmh} km/h</div>
             </div>
           </div>
         </div>
@@ -364,28 +385,16 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-800">
+            <span className="font-mono text-xs font-bold text-emerald-200">
               {chargingStation.name}
             </span>
-            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+            <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Solar Output</div>
-              <div className="font-semibold text-emerald-700">{chargingStation.solarOutputKw} kW</div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Docks</div>
-              <div className="font-semibold text-sky-700">
-                {chargingStation.baysOccupied}/{chargingStation.baysTotal} Busy
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Reserve</div>
-              <div className="font-semibold text-slate-900">{chargingStation.gridReservePct}%</div>
-            </div>
+          <div className="mt-1.5 font-mono text-[10px] text-white/90">
+            Solar {chargingStation.solarOutputKw} kW · Bays {chargingStation.baysOccupied}/
+            {chargingStation.baysTotal} · Reserve {chargingStation.gridReservePct}%
           </div>
         </div>
       );
@@ -394,28 +403,13 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-xs font-bold text-emerald-800">{collectionHub.name}</span>
-          <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+          <span className="font-mono text-xs font-bold text-emerald-200">{collectionHub.name}</span>
+          <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
-          <div className="rounded-lg bg-slate-50 p-1.5">
-            <div className="text-[9px] text-slate-500">Stored Lint</div>
-            <div className="font-semibold text-emerald-700">
-              {collectionHub.currentLoadKg.toLocaleString()} kg
-            </div>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-1.5">
-            <div className="text-[9px] text-slate-500">Active Lots</div>
-            <div className="font-semibold text-sky-700">{collectionHub.activeLots} Bales</div>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-1.5">
-            <div className="text-[9px] text-slate-500">Chamber RH</div>
-            <div className="font-semibold text-slate-900">
-              {collectionHub.storageEnv.chamberHumidityPct}%
-            </div>
-          </div>
+        <div className="mt-1.5 font-mono text-[10px] text-white/90">
+          Stored {collectionHub.currentLoadKg.toLocaleString()} kg · {collectionHub.activeLots} Active Lots
         </div>
       </div>
     );
@@ -451,7 +445,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
-          {/* Zoom & Reset Controls */}
+          {/* Manual Camera Zoom, Reset & Opt-In Follow */}
           <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/92 p-1 shadow-md backdrop-blur-md">
             <button
               type="button"
@@ -473,13 +467,25 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               type="button"
               onClick={() => setCameraPreset('isometric')}
               className="rounded-lg p-1 text-slate-700 hover:bg-slate-100 hover:text-emerald-700"
-              title="Reset Isometric View"
+              title="Reset Camera View"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
+            <button
+              type="button"
+              onClick={() => setCameraAutoFollow(!cameraAutoFollow)}
+              className={`ml-0.5 flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                cameraAutoFollow
+                  ? 'bg-emerald-700 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              title="Enable or disable automatic camera focus when clicking objects"
+            >
+              <Compass className="h-3 w-3" />
+              <span>{cameraAutoFollow ? 'Follow ON' : 'Follow OFF'}</span>
+            </button>
           </div>
 
-          {/* Digital Twin Visualization Controls */}
           <div className="relative">
             <button
               type="button"
@@ -530,17 +536,71 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
         </div>
       </div>
 
-      {/* Bottom Selected Entity Inspector & Farm Minimap */}
+      {/* Bottom-Left Transparent Collapsible Glass Panel + Minimap */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end justify-between gap-2">
-        {selectedEntity ? (
-          <div className="pointer-events-auto w-72 sm:w-80 rounded-xl border border-emerald-200 bg-white/95 p-3 shadow-xl backdrop-blur-md">
-            {renderSelectedInspector()}
-          </div>
-        ) : (
-          <div className="hidden sm:block rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-md backdrop-blur-md">
-            Click any plot, cotton plant, IoT sensor, rover, or drone in 3D to inspect
-          </div>
-        )}
+        <div className="pointer-events-auto transition-all duration-300">
+          {!inspectorPanelOpen ? (
+            <button
+              type="button"
+              onClick={toggleInspectorPanel}
+              style={GLASS_PANEL_STYLE}
+              className="flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition-all hover:scale-[1.02]"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span>
+                Stage {currentStage.stepNumber}/9 · {currentStage.shortName}
+              </span>
+              <ChevronUp className="h-3.5 w-3.5 text-white/80" />
+            </button>
+          ) : (
+            <div
+              style={GLASS_PANEL_STYLE}
+              className="w-72 sm:w-80 rounded-2xl p-3 text-white transition-all duration-300"
+            >
+              {/* Panel Header + Collapse Toggle */}
+              <div className="mb-2 flex items-center justify-between border-b border-white/15 pb-1.5">
+                <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Stage {currentStage.stepNumber}/9 · {currentStage.name}
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleInspectorPanel}
+                  className="flex items-center gap-0.5 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/90 hover:bg-white/20"
+                  title="Collapse bottom-left panel"
+                >
+                  <span>Hide</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </div>
+
+              {/* Live Process Status Strip */}
+              <div className="mb-2 grid grid-cols-3 gap-1.5 rounded-xl bg-black/25 p-2 font-mono text-[10px]">
+                <div>
+                  <div className="text-white/60">Picked / Rem</div>
+                  <div className="font-semibold text-emerald-200">
+                    {activeRobot?.bollsPickedSession ?? 0} / {targetPlant?.openBolls ?? 0}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-white/60">Acc / Rej (kg)</div>
+                  <div className="font-semibold text-white">
+                    {processing.acceptedCottonKg.toFixed(0)} / {processing.rejectedCottonKg.toFixed(0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-white/60">Rover Status</div>
+                  <div className="truncate font-semibold text-sky-200">
+                    {activeRobot?.movementStatus ?? 'Stationary'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Contextual Selected Entity Inspector */}
+              {renderSelectedInspector()}
+            </div>
+          )}
+        </div>
 
         <div className="flex items-end gap-2">
           <div className="hidden rounded-xl border border-slate-200 bg-white/90 px-2.5 py-1 font-mono text-[10px] text-slate-600 shadow-md backdrop-blur-md xl:block">

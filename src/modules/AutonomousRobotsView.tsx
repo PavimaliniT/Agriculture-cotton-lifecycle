@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BatteryCharging, Bot, Eye, PackagePlus, Pause, Play, Send, Zap } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
+import { ManualRobotControlPanel } from '../components/robots/ManualRobotControlPanel';
 import { GlassCard } from '../components/ui/GlassCard';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -21,9 +22,11 @@ export const AutonomousRobotsView: React.FC = () => {
     <div className="space-y-4">
       <SectionHeader
         title="Autonomous Cotton-Picking & Field Robotics"
-        subtitle="Inter-row navigation, selective open-boll harvesting, weighing & machine health"
+        subtitle="Direct manual movement, robotic arm picking, inter-row navigation & machine health"
         icon={<Bot className="h-4 w-4" />}
       />
+
+      <ManualRobotControlPanel />
 
       <GlassCard className="p-3.5">
         <div className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-800">
@@ -124,7 +127,7 @@ export const AutonomousRobotsView: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => selectEntity({ type: 'robot', id: robot.id })}
+                  onClick={() => selectEntity({ type: 'robot', id: robot.id }, true)}
                   className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-800"
                 >
                   <Eye className="h-3 w-3" /> Focus 3D

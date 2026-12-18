@@ -2,16 +2,19 @@ import React, { useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { SCENE_WORLD_BOUNDS } from '../../config/sceneConfig';
+import { BOLL_PROCESS_STAGES, SCENE_WORLD_BOUNDS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 
 const PARCEL_OFFSETS = [0, 0.16, 0.33, 0.5, 0.66, 0.83];
 
 export const ProcessingFacility3D: React.FC = () => {
   const processing = useEnvirobotStore((s) => s.processing);
+  const processWalkthrough = useEnvirobotStore((s) => s.processWalkthrough);
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const showMarkers = useEnvirobotStore((s) => s.activeLayers.hudMarkers);
+
+  const activeProcessStationId = BOLL_PROCESS_STAGES[processWalkthrough.stageIndex]?.stationId;
 
   const parcelRefs = useRef<(THREE.Mesh | null)[]>([]);
   const drumRef = useRef<THREE.Mesh | null>(null);
@@ -75,6 +78,7 @@ export const ProcessingFacility3D: React.FC = () => {
       {processing.stations.map((station) => {
         const isSelected =
           selectedEntity?.type === 'processing_station' && selectedEntity.id === station.id;
+        const isWalkthroughActive = activeProcessStationId === station.id;
 
         return (
           <group
@@ -92,11 +96,11 @@ export const ProcessingFacility3D: React.FC = () => {
               document.body.style.cursor = 'auto';
             }}
           >
-            {/* Selection Ring */}
-            {isSelected && (
+            {/* Selection / Active Walkthrough Ring */}
+            {(isSelected || isWalkthroughActive) && (
               <mesh position={[0, 0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[1.65, 1.88, 24]} />
-                <meshBasicMaterial color="#15803d" />
+                <ringGeometry args={[1.65, 1.92, 24]} />
+                <meshBasicMaterial color={isWalkthroughActive ? '#0284c7' : '#15803d'} />
               </mesh>
             )}
 

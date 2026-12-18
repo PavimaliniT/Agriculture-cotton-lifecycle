@@ -33,24 +33,24 @@ const RobotActor: React.FC<RobotActorProps> = ({
   const targetVec = useRef(new THREE.Vector3(...robot.position));
 
   const accent = ROLE_COLORS[robot.role];
-  const isPicking = robot.state === 'selective_picking';
+  const isPicking = robot.state === 'selective_picking' || robot.armPhase !== 'idle';
   const isScanning = robot.state === 'scanning_plant' || isPicking;
   const hopperFill = Math.max(
     0.08,
     Math.min(1, robot.payloadKg / Math.max(1, robot.payloadMaxKg))
   );
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     targetVec.current.set(...robot.position);
 
     if (groupRef.current) {
-      groupRef.current.position.lerp(targetVec.current, Math.min(1, delta * 10));
+      groupRef.current.position.lerp(targetVec.current, Math.min(1, delta * 12));
 
       // Shortest-angle yaw interpolation
       let diff = robot.headingRad - groupRef.current.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      groupRef.current.rotation.y += diff * Math.min(1, delta * 10);
+      groupRef.current.rotation.y += diff * Math.min(1, delta * 12);
     }
 
     if (robot.speedMs > 0.05) {
@@ -60,11 +60,13 @@ const RobotActor: React.FC<RobotActorProps> = ({
     }
 
     if (armRef.current) {
-      if (isPicking) {
-        armRef.current.rotation.z = -0.45 + Math.sin(state.clock.elapsedTime * 7) * 0.14;
-      } else {
-        armRef.current.rotation.z = THREE.MathUtils.lerp(armRef.current.rotation.z, -0.1, delta * 6);
-      }
+      // Map armHeight (0 = lowered near boll, 1 = raised near hopper) directly to arm angle
+      const targetArmAngle = THREE.MathUtils.lerp(-0.95, 0.25, robot.armHeight);
+      armRef.current.rotation.z = THREE.MathUtils.lerp(
+        armRef.current.rotation.z,
+        targetArmAngle,
+        Math.min(1, delta * 8)
+      );
     }
   });
 
@@ -121,16 +123,22 @@ const RobotActor: React.FC<RobotActorProps> = ({
               <meshStandardMaterial color="#94a3b8" metalness={0.7} />
             </mesh>
 
-            {/* Articulated Selective Picking Arm */}
+            {/* Articulated Selective Picking Arm & Visible Gripped Boll */}
             <group ref={armRef} position={[-0.36, 0.72, 0.42]}>
-              <mesh position={[-0.18, 0.14, 0.12]} rotation={[0.3, 0, 0.6]}>
-                <boxGeometry args={[0.08, 0.48, 0.08]} />
-                <meshStandardMaterial color="#38bdf8" metalness={0.6} />
+              <mesh position={[-0.18, 0.14, 0.12]} rotation={[0.3, 0, 0.6]} castShadow>
+                <boxGeometry args={[0.08, 0.52, 0.08]} />
+                <meshStandardMaterial color="#0284c7" metalness={0.5} />
               </mesh>
-              {isPicking && (
-                <mesh position={[-0.34, 0.28, 0.22]}>
-                  <sphereGeometry args={[0.075, 8, 8]} />
-                  <meshBasicMaterial color="#34d399" />
+              {/* Gripper Claw */}
+              <mesh position={[-0.36, 0.3, 0.24]}>
+                <boxGeometry args={[0.14, 0.08, 0.14]} />
+                <meshStandardMaterial color="#334155" metalness={0.6} />
+              </mesh>
+              {/* Gripped Fluffy White Cotton Boll Visible During Pick/Transfer */}
+              {robot.gripperHoldingBoll && (
+                <mesh position={[-0.42, 0.34, 0.28]} castShadow>
+                  <dodecahedronGeometry args={[0.12, 1]} />
+                  <meshStandardMaterial color="#ffffff" roughness={0.6} />
                 </mesh>
               )}
             </group>
