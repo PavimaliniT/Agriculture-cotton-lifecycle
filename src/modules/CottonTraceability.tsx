@@ -124,6 +124,27 @@ export const CottonTraceability: React.FC = () => {
             </div>
           </div>
 
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5 font-mono text-xs sm:grid-cols-4">
+            <div className="rounded-lg bg-emerald-50 p-2">
+              <div className="text-[10px] text-emerald-700">Lint Output</div>
+              <div className="font-bold text-emerald-900">{activeLot.lintKg} kg</div>
+            </div>
+            <div className="rounded-lg bg-amber-50 p-2">
+              <div className="text-[10px] text-amber-700">Seeds Recovered</div>
+              <div className="font-bold text-amber-900">{activeLot.seedKg} kg</div>
+            </div>
+            <div className="rounded-lg bg-rose-50 p-2">
+              <div className="text-[10px] text-rose-700">Sorted Rejects</div>
+              <div className="font-bold text-rose-900">{activeLot.rejectedKg} kg</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2">
+              <div className="text-[10px] text-slate-500">Ginning / Storage</div>
+              <div className="font-bold text-slate-900">
+                {activeLot.ginningStatus} · {activeLot.warehouseBay}
+              </div>
+            </div>
+          </div>
+
           <div className="mt-4">
             <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Verified Chain of Custody

@@ -1,8 +1,9 @@
-import { CottonPlot, CottonPlantRecord, PlantAnomalyType } from '../types';
+import { CottonPlot, CottonPlantRecord, PlantAnomalyType, PlantResidueStatus } from '../types';
 
 /**
  * Generates deterministic 4x6 plant-level records inside each cotton plot
- * so 3D plant meshes, CV detections, and selective picking share one source of truth.
+ * including mature open bolls, immature bolls, damaged/dried bolls, and
+ * dead/exhausted plants for residue management.
  */
 export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[] {
   const records: CottonPlantRecord[] = [];
@@ -22,6 +23,8 @@ export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[]
 
         let openBolls = 0;
         let unopenedBolls = 0;
+        let damagedBolls = 0;
+        let driedBolls = 0;
         let maturityPct = 15;
 
         if (plot.growthStage === 'seedling') {
@@ -34,21 +37,52 @@ export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[]
         } else if (plot.growthStage === 'flowering') {
           openBolls = seed % 10 > 7 ? 1 : 0;
           unopenedBolls = 3 + (seed % 3);
+          damagedBolls = seed % 9 === 0 ? 1 : 0;
           maturityPct = 66 + (seed % 14);
         } else {
-          // boll_open: mix of mature open bolls + immature bolls left for revisit!
           openBolls = 3 + (seed % 3);
           unopenedBolls = 1 + (seed % 2);
+          damagedBolls = seed % 4 === 0 ? 1 : 0;
+          driedBolls = seed % 5 === 0 ? 1 : 0;
           maturityPct = 84 + (seed % 14);
         }
 
         let anomaly: PlantAnomalyType = 'none';
-        if (plot.code === 'A3' && (seed % 5 === 0)) {
+        if (plot.code === 'A3' && seed % 5 === 0) {
           anomaly = seed % 2 === 0 ? 'moisture_stress' : 'bollworm_risk';
         } else if (plot.code === 'A2' && seed % 9 === 0) {
           anomaly = 'alternaria_leaf_spot';
         } else if (plot.code === 'B1' && seed % 11 === 0) {
           anomaly = 'nitrogen_deficit';
+        }
+
+        // Deterministic dead/exhausted plants for field cleanup & segregation
+        const isDeadHealthy =
+          (plot.code === 'A1' && ((r === 0 && c === 5) || (r === 3 && c === 4))) ||
+          (plot.code === 'B3' && ((r === 0 && c === 4) || (r === 2 && c === 5)));
+        const isDeadDiseased =
+          (plot.code === 'A3' && r === 1 && c === 2) ||
+          (plot.code === 'A2' && r === 2 && c === 3);
+
+        const isDeadPlant = isDeadHealthy || isDeadDiseased;
+        let residueStatus: PlantResidueStatus = 'none';
+        let residueMassKg = 0;
+
+        if (isDeadHealthy) {
+          residueStatus = 'dead_healthy_marked';
+          openBolls = 0;
+          unopenedBolls = 0;
+          damagedBolls = 0;
+          driedBolls = 2;
+          residueMassKg = 1.8;
+        } else if (isDeadDiseased) {
+          residueStatus = 'dead_diseased_marked';
+          openBolls = 0;
+          unopenedBolls = 0;
+          damagedBolls = 2;
+          driedBolls = 1;
+          anomaly = plot.code === 'A3' ? 'bollworm_risk' : 'alternaria_leaf_spot';
+          residueMassKg = 1.6;
         }
 
         records.push({
@@ -66,7 +100,12 @@ export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[]
           stage: plot.growthStage,
           openBolls,
           unopenedBolls,
+          damagedBolls,
+          driedBolls,
           pickedBolls: 0,
+          isDeadPlant,
+          residueStatus,
+          residueMassKg,
           maturityPct,
           cvConfidencePct: Number((91.5 + (seed % 80) * 0.09).toFixed(1)),
           anomaly,

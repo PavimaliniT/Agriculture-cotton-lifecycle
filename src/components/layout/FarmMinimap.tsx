@@ -2,9 +2,9 @@ import React from 'react';
 import { GROWTH_STAGE_META } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 
-// Maps 3D world X [-28..28] and Z [-22..22] into SVG viewBox [0..140] x [0..100]
-const mapX = (x: number) => ((x + 28) / 56) * 140;
-const mapZ = (z: number) => ((z + 22) / 44) * 100;
+// Maps 3D world X [-28..36] and Z [-22..25] into SVG viewBox [0..140] x [0..100]
+const mapX = (x: number) => ((x + 28) / 64) * 140;
+const mapZ = (z: number) => ((z + 22) / 47) * 100;
 
 export const FarmMinimap: React.FC = () => {
   const plots = useEnvirobotStore((s) => s.plots);
@@ -86,14 +86,26 @@ export const FarmMinimap: React.FC = () => {
 
         {/* Collection Hub */}
         <rect
-          x={mapX(collectionHub.position[0]) - 7}
-          y={mapZ(collectionHub.position[2]) - 7}
-          width="14"
-          height="14"
+          x={mapX(collectionHub.position[0]) - 6}
+          y={mapZ(collectionHub.position[2]) - 6}
+          width="12"
+          height="12"
           rx="2"
           fill="#166534"
           className="cursor-pointer"
           onClick={() => selectEntity({ type: 'collection_hub', id: collectionHub.id })}
+        />
+
+        {/* 7-Station Processing Line */}
+        <rect
+          x={mapX(31.5) - 4}
+          y={mapZ(-11)}
+          width="8"
+          height="52"
+          rx="1.5"
+          fill="#0284c7"
+          className="cursor-pointer"
+          onClick={() => selectEntity({ type: 'processing_station', id: 'sorter' })}
         />
 
         {/* Live Robots */}

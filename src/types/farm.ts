@@ -16,6 +16,13 @@ export type PlantAnomalyType =
   | 'bollworm_risk'
   | 'nitrogen_deficit';
 
+export type PlantResidueStatus =
+  | 'none'
+  | 'dead_healthy_marked'
+  | 'dead_diseased_marked'
+  | 'shredded_composted'
+  | 'segregated_disposed';
+
 export interface CottonPlantRecord {
   id: string;
   plotId: string;
@@ -27,7 +34,12 @@ export interface CottonPlantRecord {
   stage: CottonGrowthStage;
   openBolls: number;
   unopenedBolls: number;
+  damagedBolls: number;
+  driedBolls: number;
   pickedBolls: number;
+  isDeadPlant: boolean;
+  residueStatus: PlantResidueStatus;
+  residueMassKg: number;
   maturityPct: number;
   cvConfidencePct: number;
   anomaly: PlantAnomalyType;

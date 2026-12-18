@@ -14,6 +14,7 @@ import {
   INITIAL_OPERATIONAL_EVENTS,
   INITIAL_PLANTS,
   INITIAL_PLOTS,
+  INITIAL_PROCESSING_STATE,
   INITIAL_ROBOTS,
   INITIAL_SATELLITE_INDICATOR,
   INITIAL_TRACEABILITY_LOTS,
@@ -35,6 +36,7 @@ import {
   IoTSensorNode,
   IrrigationMode,
   OperationalEvent,
+  ProcessingAndWasteState,
   SatelliteIndicator,
   SelectedEntity,
   SimulationParams,
@@ -79,6 +81,7 @@ interface EnvirobotState {
   iotHistory: IoTHistorySample[];
   iotSensors: IoTSensorNode[];
   operationalEvents: OperationalEvent[];
+  processing: ProcessingAndWasteState;
   simulationParams: SimulationParams;
 
   activeLayers: Record<TwinLayerId, boolean>;
@@ -110,6 +113,10 @@ interface EnvirobotState {
   launchDroneMission: (droneId: string, plotId: string) => void;
   commandDrone: (droneId: string, action: 'launch' | 'dock') => void;
   acknowledgeAlert: (alertId: string) => void;
+  toggleHarvesting: () => void;
+  toggleSorting: () => void;
+  collectAndCompostHealthyResidue: () => void;
+  segregateDiseasedResidue: () => void;
   updateSimulationParams: (partial: Partial<SimulationParams>) => void;
   resetSimulation: () => void;
 }
@@ -147,6 +154,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   iotHistory: INITIAL_IOT_HISTORY,
   iotSensors: INITIAL_IOT_SENSORS,
   operationalEvents: INITIAL_OPERATIONAL_EVENTS,
+  processing: INITIAL_PROCESSING_STATE,
   simulationParams: DEFAULT_SIMULATION_PARAMS,
 
   activeLayers: DEFAULT_LAYERS,
@@ -177,6 +185,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotHistory: snapshot.iotHistory,
       iotSensors: snapshot.iotSensors,
       operationalEvents: snapshot.operationalEvents,
+      processing: snapshot.processing,
     });
   },
 
@@ -201,6 +210,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       droneReports: state.droneReports,
       iotHistory: state.iotHistory,
       operationalEvents: state.operationalEvents,
+      processing: state.processing,
       params: state.simulationParams,
     });
 
@@ -243,6 +253,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotHistory: stepped.iotHistory,
       iotSensors: syncedSensors,
       operationalEvents: stepped.operationalEvents,
+      processing: stepped.processing,
     });
   },
 
@@ -283,6 +294,15 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     } else if (entity.type === 'irrigation_system') {
       target = [-20, 1.0, 9];
       offset = [11, 8, 12];
+    } else if (entity.type === 'processing_station') {
+      const st = state.processing.stations.find((item) => item.id === entity.id);
+      if (st) {
+        target = [st.position[0], 1.2, st.position[2]];
+        offset = [9, 6, 9];
+      }
+    } else if (entity.type === 'compost_unit') {
+      target = [23, 1.0, 21.5];
+      offset = [9, 7, 10];
     } else if (entity.type === 'robot') {
       const robot = state.robots.find((r) => r.id === entity.id);
       if (robot) {
@@ -554,6 +574,109 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       alerts: state.alerts.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a)),
     })),
 
+  toggleHarvesting: () => {
+    const next = !get().processing.harvestingActive;
+    set((state) => ({
+      processing: { ...state.processing, harvestingActive: next },
+      robots: state.robots.map((r) =>
+        r.role === 'harvester'
+          ? {
+              ...r,
+              state: next ? 'navigating' : 'idle',
+              speedMs: next ? 1.2 : 0,
+              currentTaskLabel: next
+                ? `Selective Open-Boll Harvest · ${r.assignedPlotId?.toUpperCase() ?? 'Plot A1'}`
+                : 'Harvesting Paused by Operator',
+            }
+          : r
+      ),
+    }));
+    get().pushNotification(
+      next ? 'Autonomous Harvesting Started' : 'Autonomous Harvesting Paused',
+      next ? 'Harvester rovers resuming selective row picking' : 'Harvester rovers holding position',
+      'info'
+    );
+  },
+
+  toggleSorting: () => {
+    const next = !get().processing.sortingActive;
+    set((state) => ({
+      processing: {
+        ...state.processing,
+        sortingActive: next,
+        stations: state.processing.stations.map((st) => ({
+          ...st,
+          operationalState: next ? 'running' : 'paused',
+        })),
+      },
+    }));
+    get().pushNotification(
+      next ? 'Sorting & Processing Active' : 'Sorting & Processing Paused',
+      next ? 'Conveyor inspection and ginning line running' : 'Conveyor line paused',
+      'info'
+    );
+  },
+
+  collectAndCompostHealthyResidue: () => {
+    const state = get();
+    const candidates = state.plants.filter((p) => p.residueStatus === 'dead_healthy_marked');
+    if (candidates.length === 0) {
+      get().pushNotification('No Pending Healthy Residue', 'All exhausted healthy plants already cleared', 'info');
+      return;
+    }
+    const addedKg = Number(candidates.reduce((s, p) => s + p.residueMassKg, 0).toFixed(1));
+    const evt: OperationalEvent = {
+      id: `evt-compost-${Date.now()}`,
+      timestamp: new Date().toTimeString().slice(0, 8),
+      category: 'harvest',
+      title: `Shredded ${candidates.length} Dead Plants → Compost Unit`,
+      detail: `${addedKg} kg healthy agricultural residue routed for organic composting.`,
+    };
+    set((s) => ({
+      plants: s.plants.map((p) =>
+        p.residueStatus === 'dead_healthy_marked'
+          ? { ...p, residueStatus: 'shredded_composted' }
+          : p
+      ),
+      processing: {
+        ...s.processing,
+        compostedResidueKg: Number((s.processing.compostedResidueKg + addedKg).toFixed(1)),
+      },
+      operationalEvents: [evt, ...s.operationalEvents].slice(0, 20),
+    }));
+    get().pushNotification('Healthy Residue Composted', `${addedKg} kg routed to Compost Unit`, 'success');
+  },
+
+  segregateDiseasedResidue: () => {
+    const state = get();
+    const candidates = state.plants.filter((p) => p.residueStatus === 'dead_diseased_marked');
+    if (candidates.length === 0) {
+      get().pushNotification('No Diseased Residue Pending', 'All potentially diseased material segregated', 'info');
+      return;
+    }
+    const addedKg = Number(candidates.reduce((s, p) => s + p.residueMassKg, 0).toFixed(1));
+    const evt: OperationalEvent = {
+      id: `evt-bio-${Date.now()}`,
+      timestamp: new Date().toTimeString().slice(0, 8),
+      category: 'harvest',
+      title: `Segregated ${candidates.length} Diseased Plants → Containment`,
+      detail: `${addedKg} kg potentially diseased residue isolated from compost stream.`,
+    };
+    set((s) => ({
+      plants: s.plants.map((p) =>
+        p.residueStatus === 'dead_diseased_marked'
+          ? { ...p, residueStatus: 'segregated_disposed' }
+          : p
+      ),
+      processing: {
+        ...s.processing,
+        segregatedDiseasedKg: Number((s.processing.segregatedDiseasedKg + addedKg).toFixed(1)),
+      },
+      operationalEvents: [evt, ...s.operationalEvents].slice(0, 20),
+    }));
+    get().pushNotification('Diseased Residue Segregated', `${addedKg} kg routed to bio-containment`, 'success');
+  },
+
   updateSimulationParams: (partial) =>
     set((state) => ({
       simulationParams: { ...state.simulationParams, ...partial },
@@ -574,6 +697,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotHistory: INITIAL_IOT_HISTORY,
       iotSensors: INITIAL_IOT_SENSORS,
       operationalEvents: INITIAL_OPERATIONAL_EVENTS,
+      processing: INITIAL_PROCESSING_STATE,
       simulationParams: DEFAULT_SIMULATION_PARAMS,
     });
     get().pushNotification('Simulation Reset', 'All plots, fleet & lifecycle records restored', 'info');

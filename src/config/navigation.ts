@@ -12,6 +12,7 @@ export interface NavModuleConfig {
     | 'Radar'
     | 'ThermometerSun'
     | 'PackageCheck'
+    | 'Factory'
     | 'QrCode'
     | 'SlidersHorizontal'
     | 'Presentation';
@@ -75,6 +76,15 @@ export const NAV_MODULES: NavModuleConfig[] = [
     path: '/harvest',
     description: 'Boll opening readiness, autonomous picking schedule & yield',
     iconName: 'PackageCheck',
+  },
+  {
+    id: 'processing',
+    label: 'Sorting, Ginning & Waste',
+    shortLabel: 'Processing',
+    path: '/processing',
+    description: 'AI sorting conveyor, 7-station ginning line & dead-plant residue routing',
+    iconName: 'Factory',
+    badge: '2A',
   },
   {
     id: 'traceability',

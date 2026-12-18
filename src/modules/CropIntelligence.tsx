@@ -280,6 +280,26 @@ export const CropIntelligence: React.FC = () => {
                     </g>
                   );
                 })}
+
+                {inspectedPlant.damagedBolls > 0 && (
+                  <g>
+                    <circle cx="68" cy="92" r="6" fill="#78350f" />
+                    <rect x="60" y="84" width="16" height="16" fill="none" stroke="#f97316" strokeWidth="1.1" />
+                    <text x="56" y="108" fill="#fb923c" fontSize="6" fontFamily="monospace">
+                      DMG 93%
+                    </text>
+                  </g>
+                )}
+
+                {inspectedPlant.driedBolls > 0 && (
+                  <g>
+                    <circle cx="152" cy="54" r="5.5" fill="#a16207" />
+                    <rect x="144" y="46" width="16" height="16" fill="none" stroke="#eab308" strokeWidth="1.1" />
+                    <text x="142" y="43" fill="#fde047" fontSize="6" fontFamily="monospace">
+                      DRIED
+                    </text>
+                  </g>
+                )}
               </svg>
 
               <div className="mt-2 flex items-center justify-between text-[11px]">
@@ -288,7 +308,8 @@ export const CropIntelligence: React.FC = () => {
                   {plantAnomalyMeta.label}
                 </span>
                 <span className="font-mono text-slate-300">
-                  Picked: {inspectedPlant.pickedBolls}
+                  Dmg: {inspectedPlant.damagedBolls} · Dry: {inspectedPlant.driedBolls} · Picked:{' '}
+                  {inspectedPlant.pickedBolls}
                 </span>
               </div>
             </div>

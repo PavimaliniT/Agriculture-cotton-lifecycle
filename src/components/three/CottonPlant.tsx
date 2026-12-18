@@ -37,6 +37,13 @@ const SQUARE_BUD_MAT = new THREE.MeshStandardMaterial({ color: '#9ccc65', roughn
 const FLOWER_CREAM_MAT = new THREE.MeshStandardMaterial({ color: '#fffbeb', roughness: 0.5 });
 const FLOWER_PINK_MAT = new THREE.MeshStandardMaterial({ color: '#fbcfe8', roughness: 0.52 });
 const FLOWER_CENTER_MAT = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.5 });
+const DAMAGED_BOLL_MAT = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.92 });
+const DRIED_BOLL_MAT = new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.95 });
+const DEAD_LEAF_MAT = new THREE.MeshStandardMaterial({
+  color: '#6b4c2e',
+  roughness: 0.95,
+  side: THREE.DoubleSide,
+});
 
 const LEAF_GEO = new THREE.ConeGeometry(0.14, 0.24, 5);
 const LINT_PUFF_GEO = new THREE.DodecahedronGeometry(0.068, 1);
@@ -101,7 +108,19 @@ const CottonFlower: React.FC<{ position: [number, number, number]; pink?: boolea
 
 export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
   ({ plant, isSelected, isTargetedByRobot, showStressPin, onSelect }) => {
-    const { stage, position, rotationY, scaleJitter, openBolls, unopenedBolls, anomaly } = plant;
+    const {
+      stage,
+      position,
+      rotationY,
+      scaleJitter,
+      openBolls,
+      unopenedBolls,
+      damagedBolls,
+      driedBolls,
+      isDeadPlant,
+      residueStatus,
+      anomaly,
+    } = plant;
     const swayRef = useRef<THREE.Group | null>(null);
 
     const windPhase = useMemo(
@@ -145,6 +164,63 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
         : stage === 'boll_open'
           ? LEAF_MAT_MATURE
           : LEAF_MAT_LUSH;
+
+    // Cleared dead plant stub after shredding/disposal
+    if (
+      isDeadPlant &&
+      (residueStatus === 'shredded_composted' || residueStatus === 'segregated_disposed')
+    ) {
+      return (
+        <group position={position} rotation={[0, rotationY, 0]} onClick={handleClick}>
+          {selectionRing}
+          <mesh position={[0, 0.04, 0]} material={STEM_MAT_WOODY}>
+            <cylinderGeometry args={[0.025, 0.035, 0.08, 6]} />
+          </mesh>
+          <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.2, 0.25, 14]} />
+            <meshBasicMaterial
+              color={residueStatus === 'shredded_composted' ? '#15803d' : '#64748b'}
+            />
+          </mesh>
+        </group>
+      );
+    }
+
+    // Dead or exhausted cotton plant marked on the 3D farm
+    if (isDeadPlant) {
+      const isDiseased = residueStatus === 'dead_diseased_marked';
+      return (
+        <group position={position} rotation={[0, rotationY, 0]} scale={scaleJitter} onClick={handleClick}>
+          <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.26, 0.35, 16]} />
+            <meshBasicMaterial color={isDiseased ? '#dc2626' : '#d97706'} />
+          </mesh>
+          <mesh position={[0, 0.4, 0]} rotation={[0.08, 0, 0.06]} material={STEM_MAT_WOODY} castShadow>
+            <cylinderGeometry args={[0.022, 0.048, 0.8, 6]} />
+          </mesh>
+          {BRANCH_CONFIG.slice(0, 3).map((br, idx) => (
+            <group key={idx}>
+              <mesh position={br.pos} rotation={br.rot} material={STEM_MAT_WOODY}>
+                <cylinderGeometry args={[0.01, 0.018, br.len, 5]} />
+              </mesh>
+              <mesh
+                position={[br.pos[0] * 1.5, br.pos[1] - 0.04, br.pos[2] * 1.5]}
+                rotation={[0.9, idx * 1.1, 0.5]}
+                scale={[0.85, 0.2, 0.85]}
+                geometry={LEAF_GEO}
+                material={DEAD_LEAF_MAT}
+              />
+            </group>
+          ))}
+          {damagedBolls > 0 && (
+            <mesh position={[0.14, 0.65, 0.08]} geometry={UNOPENED_GEO} material={DAMAGED_BOLL_MAT} />
+          )}
+          {driedBolls > 0 && (
+            <mesh position={[-0.14, 0.62, -0.06]} geometry={CARPEL_GEO} material={DRIED_BOLL_MAT} />
+          )}
+        </group>
+      );
+    }
 
     if (stage === 'seedling') {
       return (
@@ -244,6 +320,22 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                   castShadow
                 />
               ))}
+              {damagedBolls > 0 && (
+                <mesh
+                  position={[-0.16, 0.58, -0.14]}
+                  geometry={UNOPENED_GEO}
+                  material={DAMAGED_BOLL_MAT}
+                  castShadow
+                />
+              )}
+              {driedBolls > 0 && (
+                <mesh
+                  position={[0.15, 0.52, 0.14]}
+                  geometry={CARPEL_GEO}
+                  material={DRIED_BOLL_MAT}
+                  castShadow
+                />
+              )}
             </>
           )}
         </group>

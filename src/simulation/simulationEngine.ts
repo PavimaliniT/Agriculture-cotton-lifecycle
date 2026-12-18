@@ -12,6 +12,7 @@ import {
   IrrigationRecommendation,
   OperationalEvent,
   PlotHealthStatus,
+  ProcessingAndWasteState,
   SimulationParams,
   WeatherStation,
 } from '../types';
@@ -114,6 +115,7 @@ export interface SimulationStepInput {
   droneReports: DroneMissionReport[];
   iotHistory: IoTHistorySample[];
   operationalEvents: OperationalEvent[];
+  processing: ProcessingAndWasteState;
   params: SimulationParams;
 }
 
@@ -129,6 +131,7 @@ export interface SimulationStepOutput {
   droneReports: DroneMissionReport[];
   iotHistory: IoTHistorySample[];
   operationalEvents: OperationalEvent[];
+  processing: ProcessingAndWasteState;
 }
 
 /**
@@ -151,6 +154,7 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     droneReports,
     iotHistory,
     operationalEvents,
+    processing,
     params,
   } = input;
 
@@ -236,6 +240,11 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
   let nextHarvestSchedule = harvestSchedule.map((h) => ({ ...h }));
   let nextLots = [...traceabilityLots];
   let nextDroneReports = [...droneReports];
+  let nextProcessing: ProcessingAndWasteState = {
+    ...processing,
+    sortingBreakdown: { ...processing.sortingBreakdown },
+    stations: processing.stations.map((st) => ({ ...st })),
+  };
   const newEvents: OperationalEvent[] = [];
 
   const speedFactor =
@@ -267,6 +276,9 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
 
     // Harvester selective picking & row-navigation state machine
     if (robot.role === 'harvester' && robot.assignedPlotId) {
+      if (!nextProcessing.harvestingActive) {
+        return { ...robot, speedMs: 0 };
+      }
       const assignedPlot = nextPlots.find((p) => p.id === robot.assignedPlotId);
 
       // Returning to Collection Hub to weigh & offload
@@ -319,6 +331,12 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
           harvestedByRobot: robot.callsign,
           collectionHubId: nextCollectionHub.id,
           weightKg: offloadKg,
+          lintKg: Math.round(offloadKg * 0.76 * 0.39),
+          seedKg: Math.round(offloadKg * 0.76 * 0.57),
+          rejectedKg: Math.round(offloadKg * 0.11),
+          cleaningStatus: 'Completed',
+          ginningStatus: 'Completed',
+          warehouseBay: `Bay W-0${(nextLots.length % 4) + 1}`,
           stapleLengthMm: 31.6,
           micronaire: 4.1,
           strengthGtex: 32.2,
@@ -328,8 +346,8 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
           status: 'Quality Verified',
           custodyChain: [
             { stage: 'CV Selective Picking', timestamp: `2026-12-18 ${clockLabel}`, location: `Plot ${plotCode}`, operator: robot.callsign, verified: true },
-            { stage: 'Weighing & Batch ID', timestamp: `2026-12-18 ${clockLabel}`, location: 'Collection Hub 01', operator: 'Hub Weighbridge', verified: true },
-            { stage: 'Optical Fiber Quality Grading', timestamp: `2026-12-18 ${clockLabel}`, location: 'Collection Hub 01', operator: 'SpectraLint Scanner', verified: true },
+            { stage: 'AI Sorting & Ginning', timestamp: `2026-12-18 ${clockLabel}`, location: 'Processing Line', operator: 'Sorter + Gin Unit', verified: true },
+            { stage: 'Bale Formation & Warehouse Storage', timestamp: `2026-12-18 ${clockLabel}`, location: 'Warehouse Bay', operator: 'SpectraLint Scanner', verified: true },
           ],
         };
         nextLots = [newLot, ...nextLots.slice(0, 7)];
@@ -411,6 +429,13 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
                 p.id === assignedPlot.id
                   ? { ...p, harvestedKg: Number((p.harvestedKg + pickedKg).toFixed(1)) }
                   : p
+              );
+
+              nextProcessing.totalHarvestedKg = Number(
+                (nextProcessing.totalHarvestedKg + pickedKg).toFixed(1)
+              );
+              nextProcessing.hopperInputKg = Number(
+                (nextProcessing.hopperInputKg + pickedKg).toFixed(1)
               );
 
               const immatureLeft = nextPlants
@@ -572,6 +597,72 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     ];
   }
 
+  // Synchronize Sorting, Ginning & Mass Balance across all 7 Processing Stations
+  const immatureTrackedKg = Number(
+    (nextPlants.reduce((acc, pl) => acc + pl.unopenedBolls, 0) * 0.45).toFixed(1)
+  );
+  nextProcessing.sortingBreakdown.unharvestedImmatureKg = immatureTrackedKg;
+
+  if (nextProcessing.sortingActive) {
+    const hopperKg = nextProcessing.hopperInputKg;
+    const cleanMatureKg = Number((hopperKg * 0.76).toFixed(1));
+    const discolouredDamagedKg = Number((hopperKg * 0.11).toFixed(1));
+    const foreignMaterialKg = Number((hopperKg * 0.08).toFixed(1));
+    const dryPlantDebrisKg = Number(
+      Math.max(0, hopperKg - cleanMatureKg - discolouredDamagedKg - foreignMaterialKg).toFixed(1)
+    );
+
+    const lintProducedKg = Number((cleanMatureKg * 0.39).toFixed(1));
+    const seedsRecoveredKg = Number((cleanMatureKg * 0.57).toFixed(1));
+    const ginMoteLossKg = Number(
+      Math.max(0, cleanMatureKg - lintProducedKg - seedsRecoveredKg).toFixed(1)
+    );
+
+    nextProcessing = {
+      ...nextProcessing,
+      acceptedCottonKg: cleanMatureKg,
+      rejectedCottonKg: discolouredDamagedKg,
+      foreignMaterialSeparatedKg: Number((foreignMaterialKg + dryPlantDebrisKg).toFixed(1)),
+      lintProducedKg,
+      seedsRecoveredKg,
+      ginMoteLossKg,
+      storedWarehouseKg: lintProducedKg,
+      balesFormedCount: Math.max(1, Math.floor(lintProducedKg / 52)),
+      sortingBreakdown: {
+        cleanMatureKg,
+        discolouredDamagedKg,
+        foreignMaterialKg,
+        unharvestedImmatureKg: immatureTrackedKg,
+        dryPlantDebrisKg,
+      },
+      stations: nextProcessing.stations.map((st) => {
+        const qtyMap: Record<string, number> = {
+          hopper: hopperKg,
+          cleaner: Number((hopperKg - foreignMaterialKg - dryPlantDebrisKg).toFixed(1)),
+          sorter: cleanMatureKg,
+          gin: cleanMatureKg,
+          separator: Number((lintProducedKg + seedsRecoveredKg).toFixed(1)),
+          baler: lintProducedKg,
+          warehouse: lintProducedKg,
+        };
+        return {
+          ...st,
+          operationalState: 'running',
+          quantityAtStationKg: qtyMap[st.id] ?? st.quantityAtStationKg,
+          activeBatchId: nextLots[0]?.lotId ?? st.activeBatchId,
+        };
+      }),
+    };
+  } else {
+    nextProcessing = {
+      ...nextProcessing,
+      stations: nextProcessing.stations.map((st) => ({
+        ...st,
+        operationalState: 'paused',
+      })),
+    };
+  }
+
   const mergedEvents =
     newEvents.length > 0 ? [...newEvents, ...operationalEvents].slice(0, 20) : operationalEvents;
 
@@ -587,5 +678,6 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     droneReports: nextDroneReports,
     iotHistory: nextIotHistory,
     operationalEvents: mergedEvents,
+    processing: nextProcessing,
   };
 }

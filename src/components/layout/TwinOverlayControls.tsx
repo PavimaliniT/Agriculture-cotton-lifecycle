@@ -44,6 +44,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   const weatherStations = useEnvirobotStore((s) => s.weatherStations);
   const chargingStation = useEnvirobotStore((s) => s.chargingStation);
   const collectionHub = useEnvirobotStore((s) => s.collectionHub);
+  const processing = useEnvirobotStore((s) => s.processing);
 
   const renderSelectedInspector = () => {
     if (!selectedEntity) return null;
@@ -53,7 +54,6 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       if (!plant) return null;
       const stageMeta = GROWTH_STAGE_META[plant.stage];
       const anomalyMeta = PLANT_ANOMALY_META[plant.anomaly];
-      const visibleBolls = plant.openBolls + plant.unopenedBolls;
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
@@ -66,12 +66,17 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
           </div>
           <div className="mt-1 text-[11px] font-medium text-slate-600">
             Stage: <span className="text-slate-900">{stageMeta.label}</span>
+            {plant.isDeadPlant && (
+              <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-900">
+                {plant.residueStatus.replace(/_/g, ' ').toUpperCase()}
+              </span>
+            )}
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
             <div className="rounded-lg bg-slate-50 p-1.5">
-              <div className="text-[9px] text-slate-500">Visible Bolls</div>
+              <div className="text-[9px] text-slate-500">Bolls (O/U/Dmg/Dry)</div>
               <div className="font-semibold text-slate-900">
-                {visibleBolls} ({plant.openBolls}○ / {plant.unopenedBolls}●)
+                {plant.openBolls}/{plant.unopenedBolls}/{plant.damagedBolls}/{plant.driedBolls}
               </div>
             </div>
             <div className="rounded-lg bg-slate-50 p-1.5">
@@ -284,6 +289,71 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
             <div className="rounded-lg bg-slate-50 p-1.5">
               <div className="text-[9px] text-slate-500">Reservoir</div>
               <div className="font-semibold text-emerald-700">88%</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedEntity.type === 'processing_station') {
+      const station = processing.stations.find((st) => st.id === selectedEntity.id);
+      if (!station) return null;
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-emerald-800">
+              {station.name}
+            </span>
+            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-1 text-[11px] text-slate-600">{station.description}</div>
+          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">State</div>
+              <div className="uppercase font-semibold text-emerald-700">
+                {station.operationalState}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Quantity</div>
+              <div className="font-semibold text-sky-700">
+                {station.quantityAtStationKg.toFixed(1)} kg
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Rate</div>
+              <div className="font-semibold text-slate-900">{station.throughputKgHr} kg/h</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedEntity.type === 'compost_unit') {
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-emerald-800">
+              COMPOST &amp; RESIDUE SEGREGATION UNIT
+            </span>
+            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px]">
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Composted Healthy</div>
+              <div className="font-semibold text-emerald-700">
+                {processing.compostedResidueKg.toFixed(1)} kg
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Diseased Segregated</div>
+              <div className="font-semibold text-rose-700">
+                {processing.segregatedDiseasedKg.toFixed(1)} kg
+              </div>
             </div>
           </div>
         </div>

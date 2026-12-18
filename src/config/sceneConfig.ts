@@ -62,6 +62,12 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetConfig> = {
     position: [26, 11, 24],
     target: [21, 1, 14],
   },
+  processing_plant: {
+    id: 'processing_plant',
+    label: 'Processing Line',
+    position: [44, 15, 16],
+    target: [31.5, 1.5, 1],
+  },
 };
 
 export interface GrowthStageVisual {
@@ -172,8 +178,9 @@ export const PLANT_ANOMALY_META: Record<
 };
 
 export const SCENE_WORLD_BOUNDS = {
-  terrainWidth: 74,
-  terrainDepth: 56,
+  terrainWidth: 88,
+  terrainDepth: 64,
   dronePadPosition: [21, 0, -15] as [number, number, number],
   reservoirPosition: [-22, 0, 14] as [number, number, number],
+  compostUnitPosition: [23, 0, 21.5] as [number, number, number],
 };

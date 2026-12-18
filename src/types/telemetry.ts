@@ -59,6 +59,12 @@ export interface CottonBatchLot {
   harvestedByRobot: string;
   collectionHubId: string;
   weightKg: number;
+  lintKg: number;
+  seedKg: number;
+  rejectedKg: number;
+  cleaningStatus: 'Pending' | 'Cleaned' | 'Completed';
+  ginningStatus: 'Queued' | 'Ginning' | 'Completed';
+  warehouseBay: string;
   stapleLengthMm: number;
   micronaire: number;
   strengthGtex: number;
@@ -67,6 +73,54 @@ export interface CottonBatchLot {
   harvestDate: string;
   status: 'Collected' | 'Quality Verified' | 'Ready for Ginning' | 'Dispatched';
   custodyChain: TraceabilityStageEvent[];
+}
+
+export type ProcessingStationId =
+  | 'hopper'
+  | 'cleaner'
+  | 'sorter'
+  | 'gin'
+  | 'separator'
+  | 'baler'
+  | 'warehouse';
+
+export interface ProcessingStationState {
+  id: ProcessingStationId;
+  name: string;
+  shortName: string;
+  description: string;
+  position: [number, number, number];
+  operationalState: 'running' | 'paused' | 'idle';
+  throughputKgHr: number;
+  quantityAtStationKg: number;
+  activeBatchId: string;
+}
+
+export interface SortingBreakdown {
+  cleanMatureKg: number;
+  discolouredDamagedKg: number;
+  foreignMaterialKg: number;
+  unharvestedImmatureKg: number;
+  dryPlantDebrisKg: number;
+}
+
+export interface ProcessingAndWasteState {
+  harvestingActive: boolean;
+  sortingActive: boolean;
+  totalHarvestedKg: number;
+  hopperInputKg: number;
+  acceptedCottonKg: number;
+  rejectedCottonKg: number;
+  foreignMaterialSeparatedKg: number;
+  lintProducedKg: number;
+  seedsRecoveredKg: number;
+  ginMoteLossKg: number;
+  balesFormedCount: number;
+  storedWarehouseKg: number;
+  compostedResidueKg: number;
+  segregatedDiseasedKg: number;
+  sortingBreakdown: SortingBreakdown;
+  stations: ProcessingStationState[];
 }
 
 export interface SimulationParams {

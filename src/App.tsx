@@ -11,6 +11,7 @@ import { ExpoPresentationMode } from './modules/ExpoPresentationMode';
 import { HarvestManagement } from './modules/HarvestManagement';
 import { IoTMonitoring } from './modules/IoTMonitoring';
 import { OverviewDashboard } from './modules/OverviewDashboard';
+import { ProcessingFacilityView } from './modules/ProcessingFacilityView';
 import { useEnvirobotStore } from './store/useEnvirobotStore';
 
 export const App: React.FC = () => {
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
           <Route path="/drones" element={<DroneMonitoring />} />
           <Route path="/iot" element={<IoTMonitoring />} />
           <Route path="/harvest" element={<HarvestManagement />} />
+          <Route path="/processing" element={<ProcessingFacilityView />} />
           <Route path="/traceability" element={<CottonTraceability />} />
           <Route path="/analytics" element={<AnalyticsSimulation />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -24,13 +24,16 @@ export type CameraPresetId =
   | 'south_plots'
   | 'charging_hub'
   | 'drone_pad'
-  | 'collection_hub';
+  | 'collection_hub'
+  | 'processing_plant';
 
 export type SelectableEntityType =
   | 'plot'
   | 'plant'
   | 'iot_sensor'
   | 'irrigation_system'
+  | 'processing_station'
+  | 'compost_unit'
   | 'robot'
   | 'drone'
   | 'weather_station'

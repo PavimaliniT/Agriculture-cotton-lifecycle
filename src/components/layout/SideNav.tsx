@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   Bot,
   Box,
+  Factory,
   LayoutDashboard,
   PackageCheck,
   Presentation,
@@ -22,6 +23,7 @@ const ICON_MAP: Record<NavModuleConfig['iconName'], React.ReactNode> = {
   Radar: <Radar className="h-4 w-4" />,
   ThermometerSun: <ThermometerSun className="h-4 w-4" />,
   PackageCheck: <PackageCheck className="h-4 w-4" />,
+  Factory: <Factory className="h-4 w-4" />,
   QrCode: <QrCode className="h-4 w-4" />,
   SlidersHorizontal: <SlidersHorizontal className="h-4 w-4" />,
   Presentation: <Presentation className="h-4 w-4" />,

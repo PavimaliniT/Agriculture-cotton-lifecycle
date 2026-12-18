@@ -10,6 +10,7 @@ import { CottonPlots } from './CottonPlots';
 import { DroneFleet } from './DroneFleet';
 import { FarmInfrastructure } from './FarmInfrastructure';
 import { IoTSensors3D } from './IoTSensors3D';
+import { ProcessingFacility3D } from './ProcessingFacility3D';
 import { TerrainAndRoads } from './TerrainAndRoads';
 
 const SimulationLoopBridge: React.FC = () => {
@@ -86,6 +87,7 @@ export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = fals
           <TerrainAndRoads />
           <CottonPlots />
           <FarmInfrastructure />
+          <ProcessingFacility3D />
           <IoTSensors3D />
           <AutonomousRobots />
           <DroneFleet />
