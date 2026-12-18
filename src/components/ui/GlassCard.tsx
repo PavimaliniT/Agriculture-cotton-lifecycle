@@ -16,10 +16,10 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`rounded-xl border backdrop-blur-md transition-all duration-200 ${
+      className={`rounded-xl border backdrop-blur-sm transition-all duration-200 ${
         active
-          ? 'border-emerald-400/60 bg-slate-900/90 shadow-[0_0_24px_rgba(16,185,129,0.14)]'
-          : 'border-slate-800/90 bg-[#081019]/85 hover:border-slate-700/90'
+          ? 'border-emerald-600 bg-white shadow-md ring-2 ring-emerald-500/15'
+          : 'border-slate-200/90 bg-white/95 shadow-sm hover:border-emerald-300'
       } ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
       {children}

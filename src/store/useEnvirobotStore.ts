@@ -10,6 +10,7 @@ import {
   INITIAL_DRONES,
   INITIAL_HARVEST_SCHEDULE,
   INITIAL_IOT_HISTORY,
+  INITIAL_IOT_SENSORS,
   INITIAL_OPERATIONAL_EVENTS,
   INITIAL_PLANTS,
   INITIAL_PLOTS,
@@ -31,6 +32,7 @@ import {
   DroneMissionReport,
   HarvestScheduleItem,
   IoTHistorySample,
+  IoTSensorNode,
   IrrigationMode,
   OperationalEvent,
   SatelliteIndicator,
@@ -44,6 +46,11 @@ import {
 export interface CameraFocusRequest {
   position: [number, number, number];
   target: [number, number, number];
+  nonce: number;
+}
+
+export interface CameraZoomRequest {
+  factor: number; // < 1 zooms in, > 1 zooms out
   nonce: number;
 }
 
@@ -70,12 +77,14 @@ interface EnvirobotState {
   satelliteIndicator: SatelliteIndicator;
   droneReports: DroneMissionReport[];
   iotHistory: IoTHistorySample[];
+  iotSensors: IoTSensorNode[];
   operationalEvents: OperationalEvent[];
   simulationParams: SimulationParams;
 
   activeLayers: Record<TwinLayerId, boolean>;
   cameraPreset: CameraPresetId;
   cameraFocusRequest: CameraFocusRequest | null;
+  cameraZoomRequest: CameraZoomRequest | null;
   selectedEntity: SelectedEntity | null;
   selectedPlantId: string | null;
   twinStageExpanded: boolean;
@@ -86,6 +95,7 @@ interface EnvirobotState {
   selectEntity: (entity: SelectedEntity | null, focusCamera?: boolean) => void;
   selectPlant: (plantId: string, focusCamera?: boolean) => void;
   setCameraPreset: (presetId: CameraPresetId) => void;
+  zoomCamera: (factor: number) => void;
   focusCoordinates: (target: [number, number, number], offset?: [number, number, number]) => void;
   toggleLayer: (layerId: TwinLayerId) => void;
   setLayer: (layerId: TwinLayerId, value: boolean) => void;
@@ -105,15 +115,18 @@ interface EnvirobotState {
 }
 
 const DEFAULT_LAYERS: Record<TwinLayerId, boolean> = {
-  hudMarkers: true,
+  plotBoundaries: true,
+  soilSensors: true,
   irrigation: true,
-  moistureHeatmap: false,
   maturityOverlay: false,
+  robotPaths: true,
+  droneScans: true,
+  collectionPoints: true,
   vegetationNdvi: false,
   stressOverlay: false,
+  moistureHeatmap: false,
   growthStages: true,
-  droneScans: true,
-  robotPaths: true,
+  hudMarkers: true,
 };
 
 export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
@@ -132,12 +145,14 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   satelliteIndicator: INITIAL_SATELLITE_INDICATOR,
   droneReports: INITIAL_DRONE_REPORTS,
   iotHistory: INITIAL_IOT_HISTORY,
+  iotSensors: INITIAL_IOT_SENSORS,
   operationalEvents: INITIAL_OPERATIONAL_EVENTS,
   simulationParams: DEFAULT_SIMULATION_PARAMS,
 
   activeLayers: DEFAULT_LAYERS,
-  cameraPreset: 'overview',
+  cameraPreset: 'isometric',
   cameraFocusRequest: null,
+  cameraZoomRequest: null,
   selectedEntity: { type: 'plot', id: 'plot-a1' },
   selectedPlantId: INITIAL_PLANTS[0]?.id ?? null,
   twinStageExpanded: false,
@@ -160,6 +175,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       satelliteIndicator: snapshot.satelliteIndicator,
       droneReports: snapshot.droneReports,
       iotHistory: snapshot.iotHistory,
+      iotSensors: snapshot.iotSensors,
       operationalEvents: snapshot.operationalEvents,
     });
   },
@@ -188,6 +204,31 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       params: state.simulationParams,
     });
 
+    const syncedSensors = state.iotSensors.map((sensor) => {
+      if (sensor.kind === 'soil_moisture' && sensor.plotId) {
+        const pl = stepped.plots.find((p) => p.id === sensor.plotId);
+        if (pl) {
+          return {
+            ...sensor,
+            primaryReading: `${pl.soil.moisturePct}% VWC`,
+            secondaryReading: `Soil ${pl.soil.temperatureC}°C · pH ${pl.soil.ph}`,
+            status: pl.soil.moisturePct < 36 ? ('warning' as const) : ('online' as const),
+          };
+        }
+      }
+      if (sensor.kind === 'temp_humidity') {
+        const ws = stepped.weatherStations[0];
+        if (ws) {
+          return {
+            ...sensor,
+            primaryReading: `${ws.airTempC}°C · ${ws.humidityPct}% RH`,
+            secondaryReading: `VPD ${ws.vpdKpa} kPa`,
+          };
+        }
+      }
+      return sensor;
+    });
+
     set({
       elapsedSec: nextElapsed,
       plots: stepped.plots,
@@ -200,6 +241,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       traceabilityLots: stepped.traceabilityLots,
       droneReports: stepped.droneReports,
       iotHistory: stepped.iotHistory,
+      iotSensors: syncedSensors,
       operationalEvents: stepped.operationalEvents,
     });
   },
@@ -231,6 +273,12 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
           plot.position[2] + plant.position[2],
         ];
         offset = [4.5, 3.8, 5.0];
+      }
+    } else if (entity.type === 'iot_sensor') {
+      const sensor = state.iotSensors.find((s) => s.id === entity.id);
+      if (sensor) {
+        target = [sensor.position[0], 0.8, sensor.position[2]];
+        offset = [6.5, 5.2, 7.2];
       }
     } else if (entity.type === 'robot') {
       const robot = state.robots.find((r) => r.id === entity.id);
@@ -278,6 +326,14 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       },
     });
   },
+
+  zoomCamera: (factor) =>
+    set({
+      cameraZoomRequest: {
+        factor,
+        nonce: Date.now() + Math.random(),
+      },
+    }),
 
   focusCoordinates: (target, offset = [11, 9, 12]) => {
     set({
@@ -513,6 +569,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       traceabilityLots: INITIAL_TRACEABILITY_LOTS,
       droneReports: INITIAL_DRONE_REPORTS,
       iotHistory: INITIAL_IOT_HISTORY,
+      iotSensors: INITIAL_IOT_SENSORS,
       operationalEvents: INITIAL_OPERATIONAL_EVENTS,
       simulationParams: DEFAULT_SIMULATION_PARAMS,
     });

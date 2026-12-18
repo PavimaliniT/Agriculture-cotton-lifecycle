@@ -9,6 +9,7 @@ import {
   DroneMissionReport,
   HarvestScheduleItem,
   IoTHistorySample,
+  IoTSensorNode,
   IrrigationMode,
   OperationalEvent,
   SatelliteIndicator,
@@ -30,6 +31,7 @@ export interface FarmSnapshotPayload {
   satelliteIndicator: SatelliteIndicator;
   droneReports: DroneMissionReport[];
   iotHistory: IoTHistorySample[];
+  iotSensors: IoTSensorNode[];
   operationalEvents: OperationalEvent[];
 }
 

@@ -16,7 +16,7 @@ export const CommandLayout: React.FC = () => {
   const showFull3D = isFullTwinRoute || twinStageExpanded;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#04080c] text-slate-100">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#f4f7f5] text-slate-900">
       <SideNav />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -28,7 +28,7 @@ export const CommandLayout: React.FC = () => {
             className={`relative transition-all duration-300 ${
               showFull3D
                 ? 'h-full w-full flex-1'
-                : 'h-[42vh] w-full shrink-0 border-b border-slate-800/90 lg:h-full lg:w-[54%] lg:border-b-0 lg:border-r'
+                : 'h-[44vh] w-full shrink-0 border-b border-slate-200 lg:h-full lg:w-[54%] lg:border-b-0 lg:border-r'
             }`}
           >
             <ErrorBoundary fallbackTitle="3D Digital Twin Recovery">
@@ -42,7 +42,7 @@ export const CommandLayout: React.FC = () => {
             <section
               className={
                 isFullTwinRoute
-                  ? 'pointer-events-none absolute right-4 top-16 bottom-14 z-20 hidden w-80 xl:block'
+                  ? 'pointer-events-none absolute right-4 top-16 bottom-36 z-20 hidden w-80 xl:block'
                   : 'min-h-0 flex-1 overflow-y-auto hud-grid-bg p-4 lg:p-5'
               }
             >

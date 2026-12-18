@@ -3,11 +3,11 @@ import React from 'react';
 type BadgeTone = 'emerald' | 'cyan' | 'amber' | 'rose' | 'slate';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  emerald: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300',
-  cyan: 'border-cyan-500/35 bg-cyan-500/15 text-cyan-300',
-  amber: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
-  rose: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
-  slate: 'border-slate-600/50 bg-slate-700/30 text-slate-300',
+  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  cyan: 'border-sky-200 bg-sky-50 text-sky-800',
+  amber: 'border-amber-200 bg-amber-50 text-amber-800',
+  rose: 'border-rose-200 bg-rose-50 text-rose-800',
+  slate: 'border-slate-200 bg-slate-100 text-slate-700',
 };
 
 interface StatusBadgeProps {
@@ -23,7 +23,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
 }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-wide ${TONE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${TONE_CLASSES[tone]}`}
     >
       {pulse && (
         <span className="relative flex h-1.5 w-1.5">

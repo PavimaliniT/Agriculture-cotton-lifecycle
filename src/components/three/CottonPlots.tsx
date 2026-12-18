@@ -39,15 +39,16 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const stageMeta = GROWTH_STAGE_META[plot.growthStage];
   const [width, depth] = plot.size;
 
+  // Natural sunlit agricultural soil colors
   const soilColor = useMemo(() => {
     if (activeLayers.moistureHeatmap) {
-      if (plot.soil.moisturePct >= 48) return '#0e7490';
-      if (plot.soil.moisturePct >= 38) return '#047857';
+      if (plot.soil.moisturePct >= 48) return '#0369a1';
+      if (plot.soil.moisturePct >= 38) return '#15803d';
       return '#b45309';
     }
-    if (plot.soil.soilType === 'Black Vertisol') return '#29221d';
-    if (plot.soil.soilType === 'Alluvial Loam') return '#3b2e23';
-    return '#4b3a29';
+    if (plot.soil.soilType === 'Black Vertisol') return '#4b382a';
+    if (plot.soil.soilType === 'Alluvial Loam') return '#6b4f35';
+    return '#7d5d3f';
   }, [activeLayers.moistureHeatmap, plot.soil.moisturePct, plot.soil.soilType]);
 
   const isIrrigating =
@@ -74,41 +75,41 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
         document.body.style.cursor = 'auto';
       }}
     >
-      {/* Raised Soil Bed */}
+      {/* Raised Agricultural Soil Bed */}
       <mesh position={[0, 0.07, 0]} receiveShadow castShadow>
         <boxGeometry args={[width, 0.14, depth]} />
-        <meshStandardMaterial color={soilColor} roughness={0.95} />
+        <meshStandardMaterial color={soilColor} roughness={0.94} />
       </mesh>
 
       {/* Furrowed Soil Ridges */}
       {[-3.1, -1.03, 1.03, 3.1].map((rx, idx) => (
         <mesh key={idx} position={[rx, 0.145, 0]} receiveShadow>
-          <boxGeometry args={[0.9, 0.04, depth - 0.8]} />
-          <meshStandardMaterial color="#1f1916" roughness={0.98} />
+          <boxGeometry args={[0.92, 0.045, depth - 0.8]} />
+          <meshStandardMaterial color="#3d2c1e" roughness={0.96} />
         </mesh>
       ))}
 
-      {/* Sub-zone Drone/CV Intelligence Overlay Tiles (Maturity / NDVI / Stress) */}
+      {/* Sub-zone Intelligence Overlay Tiles (Maturity / NDVI / Stress) */}
       {showDroneOverlay &&
         plotPlants.map((plant) => {
-          let overlayColor = '#10b981';
+          let overlayColor = '#16a34a';
           if (activeLayers.stressOverlay) {
             overlayColor =
               plant.anomaly === 'none'
-                ? '#064e3b'
+                ? '#15803d'
                 : plant.anomaly === 'moisture_stress' || plant.anomaly === 'nitrogen_deficit'
-                  ? '#f59e0b'
-                  : '#f43f5e';
+                  ? '#d97706'
+                  : '#dc2626';
           } else if (activeLayers.maturityOverlay) {
             overlayColor =
               plant.maturityPct >= 80
-                ? '#f8fafc'
+                ? '#ffffff'
                 : plant.maturityPct >= 55
-                  ? '#06b6d4'
-                  : '#22c55e';
+                  ? '#0284c7'
+                  : '#16a34a';
           } else if (activeLayers.vegetationNdvi) {
             overlayColor =
-              plot.ndvi >= 0.75 ? '#10b981' : plot.ndvi >= 0.6 ? '#84cc16' : '#f59e0b';
+              plot.ndvi >= 0.75 ? '#15803d' : plot.ndvi >= 0.6 ? '#65a30d' : '#d97706';
           }
 
           return (
@@ -118,7 +119,7 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <planeGeometry args={[1.95, 1.75]} />
-              <meshBasicMaterial color={overlayColor} transparent opacity={0.34} />
+              <meshBasicMaterial color={overlayColor} transparent opacity={0.35} />
             </mesh>
           );
         })}
@@ -126,33 +127,22 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
       {/* Drip Irrigation Lateral Lines */}
       {activeLayers.irrigation &&
         [-3.1, -1.03, 1.03, 3.1].map((rx, idx) => (
-          <mesh key={`drip-${idx}`} position={[rx + 0.38, 0.16, 0]}>
-            <boxGeometry args={[0.04, 0.03, depth - 0.9]} />
+          <mesh key={`drip-${idx}`} position={[rx + 0.38, 0.162, 0]}>
+            <boxGeometry args={[0.045, 0.03, depth - 0.9]} />
             <meshStandardMaterial
-              color={isIrrigating ? '#38bdf8' : '#1e3a5f'}
-              emissive={isIrrigating ? '#0ea5e9' : '#000000'}
-              emissiveIntensity={isIrrigating ? 0.85 : 0}
+              color={isIrrigating ? '#0284c7' : '#475569'}
+              roughness={0.45}
             />
           </mesh>
         ))}
 
-      {/* Selection / Stage Perimeter Indicator */}
-      {(isSelected || hovered || activeLayers.growthStages) && (
-        <mesh position={[0, 0.155, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[Math.max(width, depth) * 0.52, Math.max(width, depth) * 0.54, 4]} />
-          <meshBasicMaterial
-            color={isSelected ? '#34d399' : hovered ? '#38bdf8' : stageMeta.color}
-            transparent
-            opacity={isSelected ? 0.95 : hovered ? 0.7 : 0.25}
+      {/* Farm Plot Boundaries (Toggled via plotBoundaries OR selection) */}
+      {(isSelected || hovered || activeLayers.plotBoundaries) && (
+        <lineSegments position={[0, 0.16, 0]}>
+          <edgesGeometry args={[new THREE.BoxGeometry(width + 0.16, 0.06, depth + 0.16)]} />
+          <lineBasicMaterial
+            color={isSelected ? '#15803d' : hovered ? '#0284c7' : '#334155'}
           />
-        </mesh>
-      )}
-
-      {/* Selection Corner Brackets */}
-      {(isSelected || hovered) && (
-        <lineSegments position={[0, 0.18, 0]}>
-          <edgesGeometry args={[new THREE.BoxGeometry(width + 0.25, 0.08, depth + 0.25)]} />
-          <lineBasicMaterial color={isSelected ? '#10b981' : '#38bdf8'} />
         </lineSegments>
       )}
 
@@ -168,28 +158,40 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
         />
       ))}
 
-      {/* Floating 3D Telemetry Marker */}
+      {/* Floating Daytime Telemetry Label */}
       {activeLayers.hudMarkers && (
-        <Html position={[0, 2.2, 0]} center distanceFactor={26} zIndexRange={[10, 0]}>
+        <Html position={[0, 2.25, 0]} center distanceFactor={26} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               selectEntity({ type: 'plot', id: plot.id });
             }}
-            className={`group flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium backdrop-blur-md transition-all whitespace-nowrap ${
+            className={`group flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium shadow-md backdrop-blur-md transition-all whitespace-nowrap ${
               isSelected
-                ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.5)]'
-                : 'border-slate-700/80 bg-slate-950/80 text-slate-200 hover:border-cyan-400/70'
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-slate-200 bg-white/92 text-slate-800 hover:border-emerald-600'
             }`}
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: stageMeta.color }} />
-            <span className="font-mono font-semibold">{plot.code}</span>
-            <span className="text-slate-400">·</span>
+            <span className="font-mono font-semibold">Plot {plot.code}</span>
+            <span className={isSelected ? 'text-emerald-200' : 'text-slate-400'}>·</span>
             <span>{stageMeta.shortLabel}</span>
-            <span className="font-mono text-cyan-300">{plot.soil.moisturePct}%</span>
+            <span
+              className={`font-mono font-semibold ${
+                isSelected ? 'text-sky-100' : 'text-sky-700'
+              }`}
+            >
+              {plot.soil.moisturePct}%
+            </span>
             {isHarvestingPlot && (
-              <span className="rounded bg-emerald-500/30 px-1 font-mono text-[9px] text-emerald-200">
+              <span
+                className={`rounded px-1 font-mono text-[9px] font-semibold ${
+                  isSelected
+                    ? 'bg-white/20 text-white'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
                 PICKING
               </span>
             )}

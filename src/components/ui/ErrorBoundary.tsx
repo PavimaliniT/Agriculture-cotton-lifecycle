@@ -22,17 +22,17 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full w-full flex-col items-center justify-center bg-[#04080c] p-6 text-center text-slate-200">
-          <div className="max-w-md rounded-2xl border border-rose-500/40 bg-slate-900/90 p-6 shadow-2xl">
-            <AlertTriangle className="mx-auto h-8 w-8 text-rose-400" />
-            <h2 className="mt-3 text-sm font-semibold text-slate-100">
+        <div className="flex h-full w-full flex-col items-center justify-center bg-[#f4f7f5] p-6 text-center text-slate-800">
+          <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-xl">
+            <AlertTriangle className="mx-auto h-8 w-8 text-rose-500" />
+            <h2 className="mt-3 text-sm font-semibold text-slate-900">
               {this.props.fallbackTitle ?? 'Module Recovery Needed'}
             </h2>
-            <p className="mt-1.5 font-mono text-xs text-slate-400">{this.state.message}</p>
+            <p className="mt-1.5 font-mono text-xs text-slate-500">{this.state.message}</p>
             <button
               type="button"
               onClick={() => this.setState({ hasError: false, message: '' })}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/30"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Recover View
             </button>

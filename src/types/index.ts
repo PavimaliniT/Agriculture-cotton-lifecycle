@@ -3,6 +3,8 @@ export * from './fleet';
 export * from './telemetry';
 
 export type TwinLayerId =
+  | 'plotBoundaries'
+  | 'soilSensors'
   | 'irrigation'
   | 'moistureHeatmap'
   | 'growthStages'
@@ -11,9 +13,12 @@ export type TwinLayerId =
   | 'stressOverlay'
   | 'droneScans'
   | 'robotPaths'
+  | 'collectionPoints'
   | 'hudMarkers';
 
 export type CameraPresetId =
+  | 'isometric'
+  | 'top_down'
   | 'overview'
   | 'north_plots'
   | 'south_plots'
@@ -24,6 +29,7 @@ export type CameraPresetId =
 export type SelectableEntityType =
   | 'plot'
   | 'plant'
+  | 'iot_sensor'
   | 'robot'
   | 'drone'
   | 'weather_station'

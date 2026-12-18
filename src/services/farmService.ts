@@ -6,6 +6,7 @@ import {
   INITIAL_DRONES,
   INITIAL_HARVEST_SCHEDULE,
   INITIAL_IOT_HISTORY,
+  INITIAL_IOT_SENSORS,
   INITIAL_OPERATIONAL_EVENTS,
   INITIAL_PLANTS,
   INITIAL_PLOTS,
@@ -33,6 +34,7 @@ class SimulationFarmService implements IFarmApiService {
       satelliteIndicator: structuredClone(INITIAL_SATELLITE_INDICATOR),
       droneReports: structuredClone(INITIAL_DRONE_REPORTS),
       iotHistory: structuredClone(INITIAL_IOT_HISTORY),
+      iotSensors: structuredClone(INITIAL_IOT_SENSORS),
       operationalEvents: structuredClone(INITIAL_OPERATIONAL_EVENTS),
     };
   }

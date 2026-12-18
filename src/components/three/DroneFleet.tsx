@@ -72,11 +72,11 @@ const DroneActor: React.FC<DroneActorProps> = ({
     >
       <mesh castShadow>
         <boxGeometry args={[0.55, 0.22, 0.72]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.75} roughness={0.25} />
+        <meshStandardMaterial color="#f8fafc" metalness={0.35} roughness={0.35} />
       </mesh>
       <mesh position={[0, -0.2, 0.12]}>
         <sphereGeometry args={[0.14, 10, 10]} />
-        <meshStandardMaterial color={beamColor} emissive={beamColor} emissiveIntensity={0.65} />
+        <meshStandardMaterial color={beamColor} roughness={0.35} />
       </mesh>
 
       {[
@@ -132,10 +132,10 @@ const DroneActor: React.FC<DroneActorProps> = ({
               e.stopPropagation();
               onSelect();
             }}
-            className={`rounded-md border px-2 py-0.5 text-[10px] font-mono backdrop-blur-md whitespace-nowrap ${
+            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
               isSelected
-                ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
-                : 'border-cyan-500/40 bg-slate-950/85 text-cyan-200'
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-sky-200 bg-white/92 text-sky-900'
             }`}
           >
             🛸 {drone.callsign} · {drone.state === 'docked' ? 'DOCKED' : `${drone.missionProgressPct}%`}

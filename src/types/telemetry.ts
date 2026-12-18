@@ -108,3 +108,21 @@ export interface OperationalEvent {
   detail: string;
   plotCode?: string;
 }
+
+export type IoTSensorKind =
+  | 'soil_moisture'
+  | 'temp_humidity'
+  | 'irrigation_valve';
+
+export interface IoTSensorNode {
+  id: string;
+  code: string;
+  name: string;
+  kind: IoTSensorKind;
+  plotId: string | null;
+  locationLabel: string;
+  position: [number, number, number];
+  primaryReading: string;
+  secondaryReading: string;
+  status: 'online' | 'active_flow' | 'standby' | 'warning';
+}

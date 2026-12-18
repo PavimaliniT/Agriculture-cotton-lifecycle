@@ -99,17 +99,13 @@ const RobotActor: React.FC<RobotActorProps> = ({
         {/* Main Chassis */}
         <mesh position={[0, 0.45, 0]} castShadow>
           <boxGeometry args={[0.92, 0.36, 1.35]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.35} />
+          <meshStandardMaterial color="#f1f5f9" metalness={0.25} roughness={0.4} />
         </mesh>
 
         {/* Top Sensor Deck & Accent Strip */}
         <mesh position={[0, 0.66, 0]} castShadow>
           <boxGeometry args={[0.78, 0.1, 1.1]} />
-          <meshStandardMaterial
-            color={accent}
-            emissive={accent}
-            emissiveIntensity={robot.state === 'idle' ? 0.1 : 0.5}
-          />
+          <meshStandardMaterial color={accent} roughness={0.4} />
         </mesh>
 
         {/* Front LiDAR Puck */}
@@ -217,10 +213,10 @@ const RobotActor: React.FC<RobotActorProps> = ({
                 e.stopPropagation();
                 onSelect();
               }}
-              className={`rounded-md border px-2 py-0.5 text-[10px] font-mono backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
                 isSelected
-                  ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200'
-                  : 'border-slate-700/80 bg-slate-950/85 text-slate-200'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-slate-200 bg-white/92 text-slate-800'
               }`}
             >
               🤖 {robot.callsign} · {robot.state.replace(/_/g, ' ')} · {Math.round(robot.batteryPct)}%

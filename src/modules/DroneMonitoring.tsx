@@ -35,10 +35,10 @@ export const DroneMonitoring: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleLayer('droneScans')}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
               activeLayers.droneScans
-                ? 'border-cyan-500/50 bg-cyan-500/20 text-cyan-200'
-                : 'border-slate-700 bg-slate-800/70 text-slate-400'
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-slate-200 bg-white text-slate-600'
             }`}
           >
             Scan Cones: {activeLayers.droneScans ? 'ON' : 'OFF'}
@@ -46,10 +46,9 @@ export const DroneMonitoring: React.FC = () => {
         }
       />
 
-      {/* Interactive Mission Launcher + 3D Overlay Sync */}
       <GlassCard className="p-3.5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+          <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
             Launch Drone Scanning Mission
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -64,10 +63,10 @@ export const DroneMonitoring: React.FC = () => {
                 key={layerKey}
                 type="button"
                 onClick={() => toggleLayer(layerKey)}
-                className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${
+                className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
                   activeLayers[layerKey]
-                    ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
-                    : 'border-slate-700 bg-slate-800/70 text-slate-400'
+                    ? 'border-emerald-700 bg-emerald-700 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 {label}
@@ -80,7 +79,7 @@ export const DroneMonitoring: React.FC = () => {
           <select
             value={missionDroneId}
             onChange={(e) => setMissionDroneId(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
           >
             {drones.map((d) => (
               <option key={d.id} value={d.id}>
@@ -92,7 +91,7 @@ export const DroneMonitoring: React.FC = () => {
           <select
             value={missionPlotId}
             onChange={(e) => setMissionPlotId(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
           >
             {plots.map((p) => (
               <option key={p.id} value={p.id}>
@@ -107,14 +106,13 @@ export const DroneMonitoring: React.FC = () => {
               launchDroneMission(missionDroneId, missionPlotId);
               selectEntity({ type: 'drone', id: missionDroneId });
             }}
-            className="flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/20 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/30"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             <PlaneTakeoff className="h-3.5 w-3.5" /> Launch Scan &amp; Track 3D
           </button>
         </div>
       </GlassCard>
 
-      {/* Drone Fleet Telemetry */}
       <div className="space-y-2.5">
         {drones.map((drone) => {
           const isSelected = selectedEntity?.type === 'drone' && selectedEntity.id === drone.id;
@@ -125,7 +123,7 @@ export const DroneMonitoring: React.FC = () => {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-cyan-200">
+                    <span className="font-mono text-xs font-bold text-slate-900">
                       {drone.callsign}
                     </span>
                     <StatusBadge
@@ -134,7 +132,7 @@ export const DroneMonitoring: React.FC = () => {
                       pulse={isScanning}
                     />
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-slate-600">
                     Sensor: {drone.sensorPayload} · Target:{' '}
                     {drone.assignedPlotId ? drone.assignedPlotId.toUpperCase() : 'Standby Pad'}
                   </p>
@@ -143,43 +141,43 @@ export const DroneMonitoring: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => selectEntity({ type: 'drone', id: drone.id })}
-                  className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-400 hover:text-cyan-300"
+                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-500 hover:text-emerald-800"
                 >
                   <Eye className="h-3 w-3" /> Track in 3D
                 </button>
               </div>
 
               <div className="mt-3 grid grid-cols-4 gap-2 font-mono text-[11px]">
-                <div className="rounded-lg bg-slate-900/70 p-2">
+                <div className="rounded-lg bg-slate-50 p-2">
                   <div className="text-slate-500">Altitude</div>
-                  <div className="text-slate-100">{drone.altitudeM.toFixed(1)} m</div>
+                  <div className="font-semibold text-slate-900">{drone.altitudeM.toFixed(1)} m</div>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 p-2">
+                <div className="rounded-lg bg-slate-50 p-2">
                   <div className="text-slate-500">Battery</div>
-                  <div className="text-amber-300">{drone.batteryPct.toFixed(0)}%</div>
+                  <div className="font-semibold text-amber-700">{drone.batteryPct.toFixed(0)}%</div>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 p-2">
+                <div className="rounded-lg bg-slate-50 p-2">
                   <div className="text-slate-500">Area</div>
-                  <div className="text-emerald-300">{drone.coverageHaToday} Ha</div>
+                  <div className="font-semibold text-emerald-700">{drone.coverageHaToday} Ha</div>
                 </div>
-                <div className="rounded-lg bg-slate-900/70 p-2">
+                <div className="rounded-lg bg-slate-50 p-2">
                   <div className="text-slate-500">Mission</div>
-                  <div className="text-cyan-300">{drone.missionProgressPct}%</div>
+                  <div className="font-semibold text-sky-700">{drone.missionProgressPct}%</div>
                 </div>
               </div>
 
-              <div className="mt-3 flex items-center gap-2 border-t border-slate-800/80 pt-2.5">
+              <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5">
                 <button
                   type="button"
                   onClick={() => commandDrone(drone.id, 'launch')}
-                  className="flex items-center gap-1 rounded-md border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/25"
+                  className="flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
                 >
                   <PlaneTakeoff className="h-3 w-3" /> Resume Patrol
                 </button>
                 <button
                   type="button"
                   onClick={() => commandDrone(drone.id, 'dock')}
-                  className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                 >
                   <PlaneLanding className="h-3 w-3" /> Return &amp; Dock
                 </button>
@@ -189,17 +187,16 @@ export const DroneMonitoring: React.FC = () => {
         })}
       </div>
 
-      {/* Field Mapping & Crop-Zone Analysis (Drone High-Res) */}
       {latestReport && (
         <GlassCard className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Map className="h-4 w-4 text-emerald-400" />
+              <Map className="h-4 w-4 text-emerald-700" />
               <div>
-                <div className="text-xs font-semibold text-slate-100">
+                <div className="text-xs font-bold text-slate-900">
                   Drone Field Mapping · Plot {latestReport.plotCode} ({latestReport.missionId})
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-[10px] text-slate-500">
                   2 cm/px UAV Observation · Completed {latestReport.completedAt} · {latestReport.stressHotspots} Stress Hotspots
                 </div>
               </div>
@@ -217,10 +214,10 @@ export const DroneMonitoring: React.FC = () => {
                   key={mode}
                   type="button"
                   onClick={() => setZoneMode(mode)}
-                  className={`rounded-md px-2 py-1 text-[10px] font-medium transition ${
+                  className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
                     zoneMode === mode
-                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-500/40'
-                      : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                      ? 'bg-emerald-700 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {label}
@@ -229,35 +226,34 @@ export const DroneMonitoring: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-6 gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+          <div className="mt-3 grid grid-cols-6 gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
             {latestReport.zones.map((cell) => {
-              let bg = 'bg-emerald-500/30 border-emerald-500/40 text-emerald-200';
+              let bg = 'bg-emerald-100 border-emerald-300 text-emerald-900';
               let text = `${cell.ndvi}`;
               if (zoneMode === 'maturity') {
                 text = `${cell.maturityPct}%`;
                 bg =
                   cell.maturityPct >= 80
-                    ? 'bg-slate-100/25 border-slate-200/50 text-white'
+                    ? 'bg-emerald-700 border-emerald-800 text-white'
                     : cell.maturityPct >= 55
-                      ? 'bg-cyan-500/25 border-cyan-500/40 text-cyan-200'
-                      : 'bg-green-500/25 border-green-500/40 text-green-200';
+                      ? 'bg-sky-100 border-sky-300 text-sky-900'
+                      : 'bg-lime-100 border-lime-300 text-lime-900';
               } else if (zoneMode === 'stress') {
                 text = `${cell.stressScore}`;
                 bg =
                   cell.stressScore >= 40
-                    ? 'bg-rose-500/30 border-rose-500/50 text-rose-200'
+                    ? 'bg-rose-100 border-rose-300 text-rose-900'
                     : cell.stressScore >= 25
-                      ? 'bg-amber-500/25 border-amber-500/40 text-amber-200'
-                      : 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300';
+                      ? 'bg-amber-100 border-amber-300 text-amber-900'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-800';
               }
               return (
                 <div
                   key={cell.zoneId}
                   className={`rounded border p-1.5 text-center font-mono text-[10px] ${bg}`}
-                  title={`${cell.zoneId} · NDVI ${cell.ndvi} · Maturity ${cell.maturityPct}% · Stress ${cell.stressScore}`}
                 >
                   <div className="text-[9px] opacity-75">{cell.zoneId}</div>
-                  <div className="font-semibold">{text}</div>
+                  <div className="font-bold">{text}</div>
                 </div>
               );
             })}
@@ -265,16 +261,15 @@ export const DroneMonitoring: React.FC = () => {
         </GlassCard>
       )}
 
-      {/* Satellite Regional Environmental Context */}
-      <GlassCard className="p-4 border-l-2 border-l-cyan-400">
+      <GlassCard className="p-4 border-l-4 border-l-sky-600">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-cyan-400" />
+            <Globe className="h-4 w-4 text-sky-700" />
             <div>
-              <div className="text-xs font-semibold text-slate-100">
+              <div className="text-xs font-bold text-slate-900">
                 Regional Satellite Indicators (Macro Context — Non-Drone)
               </div>
-              <div className="font-mono text-[10px] text-slate-400">
+              <div className="font-mono text-[10px] text-slate-500">
                 {satellite.provider} · {satellite.resolutionM}m Resolution · Pass {satellite.passTimestamp}
               </div>
             </div>
@@ -283,21 +278,21 @@ export const DroneMonitoring: React.FC = () => {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 font-mono text-xs sm:grid-cols-4">
-          <div className="rounded-lg bg-slate-900/70 p-2">
+          <div className="rounded-lg bg-slate-50 p-2">
             <div className="text-[10px] text-slate-500">Regional NDVI</div>
-            <div className="text-emerald-300">{satellite.regionalNdvi}</div>
+            <div className="font-bold text-emerald-700">{satellite.regionalNdvi}</div>
           </div>
-          <div className="rounded-lg bg-slate-900/70 p-2">
+          <div className="rounded-lg bg-slate-50 p-2">
             <div className="text-[10px] text-slate-500">Regional EVI</div>
-            <div className="text-cyan-300">{satellite.regionalEvi}</div>
+            <div className="font-bold text-sky-700">{satellite.regionalEvi}</div>
           </div>
-          <div className="rounded-lg bg-slate-900/70 p-2">
+          <div className="rounded-lg bg-slate-50 p-2">
             <div className="text-[10px] text-slate-500">Land Surface °C</div>
-            <div className="text-amber-300">{satellite.landSurfaceTempC}°C</div>
+            <div className="font-bold text-amber-700">{satellite.landSurfaceTempC}°C</div>
           </div>
-          <div className="rounded-lg bg-slate-900/70 p-2">
+          <div className="rounded-lg bg-slate-50 p-2">
             <div className="text-[10px] text-slate-500">Soil Moisture Idx</div>
-            <div className="text-slate-100">{satellite.regionalSoilMoistureIdx}</div>
+            <div className="font-bold text-slate-900">{satellite.regionalSoilMoistureIdx}</div>
           </div>
         </div>
       </GlassCard>

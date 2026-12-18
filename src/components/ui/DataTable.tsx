@@ -23,21 +23,21 @@ export function DataTable<T>({
   onRowClick,
 }: DataTableProps<T>) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-800/90 bg-[#070e16]/90">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-800/90 bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+          <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`px-3.5 py-2.5 font-medium ${col.align === 'right' ? 'text-right' : 'text-left'}`}
+                className={`px-3.5 py-2.5 font-semibold ${col.align === 'right' ? 'text-right' : 'text-left'}`}
               >
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800/60">
+        <tbody className="divide-y divide-slate-100">
           {rows.map((row) => {
             const key = rowKey(row);
             const isSelected = selectedKey === key;
@@ -46,13 +46,13 @@ export function DataTable<T>({
                 key={key}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={`transition-colors ${
-                  onRowClick ? 'cursor-pointer hover:bg-emerald-500/5' : ''
-                } ${isSelected ? 'bg-emerald-500/10' : ''}`}
+                  onRowClick ? 'cursor-pointer hover:bg-emerald-50/60' : ''
+                } ${isSelected ? 'bg-emerald-50' : ''}`}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
-                    className={`px-3.5 py-2.5 text-slate-200 ${col.align === 'right' ? 'text-right' : 'text-left'}`}
+                    className={`px-3.5 py-2.5 text-slate-800 ${col.align === 'right' ? 'text-right' : 'text-left'}`}
                   >
                     {col.render(row)}
                   </td>

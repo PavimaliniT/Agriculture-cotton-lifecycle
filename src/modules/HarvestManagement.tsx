@@ -60,7 +60,7 @@ export const HarvestManagement: React.FC = () => {
           <button
             type="button"
             onClick={handleDownloadReport}
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
           >
             <Download className="h-3.5 w-3.5" /> Export Report
           </button>
@@ -94,13 +94,12 @@ export const HarvestManagement: React.FC = () => {
         />
       </div>
 
-      {/* 11-Stage End-to-End Harvest Lifecycle Pipeline */}
       <GlassCard className="p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-800">
             End-to-End Harvest Lifecycle · Active Mission: Plot {activeMission?.plotCode}
           </div>
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-[11px] text-slate-500">
             Step {Math.max(1, activeStepIndex + 1)} / {HARVEST_LIFECYCLE_STEPS.length}
           </span>
         </div>
@@ -113,24 +112,23 @@ export const HarvestManagement: React.FC = () => {
                 key={step.id}
                 className={`rounded-lg border px-2 py-1.5 text-[10px] ${
                   current
-                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                    ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
                     : done
-                      ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-slate-200 bg-slate-50 text-slate-500'
                 }`}
               >
                 <div className="flex items-center justify-between font-mono">
                   <span>{String(idx + 1).padStart(2, '0')}</span>
-                  {done && <CheckCircle2 className="h-3 w-3 text-cyan-300" />}
+                  {done && <CheckCircle2 className="h-3 w-3 text-emerald-700" />}
                 </div>
-                <div className="mt-0.5 truncate font-medium">{step.shortLabel}</div>
+                <div className="mt-0.5 truncate font-semibold">{step.shortLabel}</div>
               </div>
             );
           })}
         </div>
       </GlassCard>
 
-      {/* Harvest Queue & Revisit Schedule */}
       <div className="space-y-2.5">
         {harvestSchedule.map((item) => {
           const plot = plots.find((p) => p.id === item.plotId);
@@ -139,20 +137,20 @@ export const HarvestManagement: React.FC = () => {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-emerald-300">
+                    <span className="font-mono text-xs font-bold text-emerald-800">
                       PLOT {item.plotCode}
                     </span>
-                    <span className="text-xs font-medium text-slate-100">{item.windowLabel}</span>
+                    <span className="text-xs font-semibold text-slate-900">{item.windowLabel}</span>
                     <StatusBadge
                       label={item.status === 'in_progress' ? 'PICKING NOW' : 'QUEUED'}
                       tone={item.status === 'in_progress' ? 'emerald' : 'slate'}
                       pulse={item.status === 'in_progress'}
                     />
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Picked: <span className="font-mono text-emerald-300">{item.harvestedKg} kg</span> ·
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Picked: <span className="font-mono font-semibold text-emerald-700">{item.harvestedKg} kg</span> ·
                     Immature Retained:{' '}
-                    <span className="font-mono text-amber-300">{item.immatureBollsRemaining}</span> ·
+                    <span className="font-mono font-semibold text-amber-700">{item.immatureBollsRemaining}</span> ·
                     Revisit: {plot?.revisitDays ? `+${plot.revisitDays}d` : 'TBD'}
                   </p>
                 </div>
@@ -161,14 +159,14 @@ export const HarvestManagement: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => triggerPlotHarvest(item.plotId)}
-                    className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25"
+                    className="rounded-lg border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
                   >
                     Trigger Harvest
                   </button>
                   <button
                     type="button"
                     onClick={() => selectEntity({ type: 'plot', id: item.plotId })}
-                    className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:border-emerald-400"
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-500"
                   >
                     <Eye className="h-3 w-3" /> 3D
                   </button>
@@ -176,13 +174,13 @@ export const HarvestManagement: React.FC = () => {
               </div>
 
               <div className="mt-3">
-                <div className="mb-1 flex justify-between font-mono text-[10px] text-slate-400">
+                <div className="mb-1 flex justify-between font-mono text-[10px] text-slate-500">
                   <span>Boll Opening Readiness</span>
-                  <span className="text-emerald-300">{item.readinessPct}%</span>
+                  <span className="font-semibold text-emerald-700">{item.readinessPct}%</span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400"
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500"
                     style={{ width: `${item.readinessPct}%` }}
                   />
                 </div>
@@ -192,30 +190,29 @@ export const HarvestManagement: React.FC = () => {
         })}
       </div>
 
-      {/* Operational Summary Report Card */}
       <GlassCard className="p-4">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-200">
-          <FileText className="h-4 w-4 text-cyan-400" />
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800">
+          <FileText className="h-4 w-4 text-emerald-700" />
           <span>Live Operational Summary Report</span>
         </div>
         <div className="mt-2.5 grid grid-cols-2 gap-2 font-mono text-[11px] sm:grid-cols-4">
-          <div className="rounded bg-slate-900/70 p-2">
+          <div className="rounded bg-slate-50 p-2">
             <div className="text-slate-500">Est. Season Yield</div>
-            <div className="text-slate-100">{(totalScheduledKg / 1000).toFixed(1)} t</div>
+            <div className="font-bold text-slate-900">{(totalScheduledKg / 1000).toFixed(1)} t</div>
           </div>
-          <div className="rounded bg-slate-900/70 p-2">
+          <div className="rounded bg-slate-50 p-2">
             <div className="text-slate-500">Session Picked</div>
-            <div className="text-emerald-300">
+            <div className="font-bold text-emerald-700">
               {plots.reduce((s, p) => s + p.harvestedKg, 0).toFixed(0)} kg
             </div>
           </div>
-          <div className="rounded bg-slate-900/70 p-2">
+          <div className="rounded bg-slate-50 p-2">
             <div className="text-slate-500">Verified Lots</div>
-            <div className="text-cyan-300">{traceabilityLots.length} Bales</div>
+            <div className="font-bold text-sky-700">{traceabilityLots.length} Bales</div>
           </div>
-          <div className="rounded bg-slate-900/70 p-2">
+          <div className="rounded bg-slate-50 p-2">
             <div className="text-slate-500">Storage RH</div>
-            <div className="text-slate-100">{collectionHub.storageEnv.chamberHumidityPct}%</div>
+            <div className="font-bold text-slate-900">{collectionHub.storageEnv.chamberHumidityPct}%</div>
           </div>
         </div>
       </GlassCard>

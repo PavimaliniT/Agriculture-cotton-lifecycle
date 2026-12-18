@@ -14,10 +14,22 @@ export interface CameraPresetConfig {
 }
 
 export const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetConfig> = {
+  isometric: {
+    id: 'isometric',
+    label: 'Isometric',
+    position: [38, 28, 38],
+    target: [0, 0, 0],
+  },
+  top_down: {
+    id: 'top_down',
+    label: 'Top-Down',
+    position: [0, 56, 0.01],
+    target: [0, 0, 0],
+  },
   overview: {
     id: 'overview',
-    label: 'Farm Overview',
-    position: [36, 26, 38],
+    label: 'Overview',
+    position: [34, 22, 36],
     target: [0, 0, 0],
   },
   north_plots: {
@@ -66,8 +78,8 @@ export const GROWTH_STAGE_META: Record<CottonGrowthStage, GrowthStageVisual> = {
   seedling: {
     label: 'Seedling Emergence',
     shortLabel: 'Seedling',
-    color: '#84cc16',
-    badgeClass: 'text-lime-300 bg-lime-500/15 border-lime-500/30',
+    color: '#65a30d',
+    badgeClass: 'text-lime-800 bg-lime-100 border-lime-300',
     heightScale: 0.32,
     dayRange: 'DAS 1–25',
     description: 'Cotyledon expansion & early taproot establishment',
@@ -75,8 +87,8 @@ export const GROWTH_STAGE_META: Record<CottonGrowthStage, GrowthStageVisual> = {
   vegetative: {
     label: 'Vegetative Canopy',
     shortLabel: 'Vegetative',
-    color: '#22c55e',
-    badgeClass: 'text-green-300 bg-green-500/15 border-green-500/30',
+    color: '#16a34a',
+    badgeClass: 'text-green-800 bg-green-100 border-green-300',
     heightScale: 0.56,
     dayRange: 'DAS 26–50',
     description: 'Main stem elongation & true leaf canopy development',
@@ -84,8 +96,8 @@ export const GROWTH_STAGE_META: Record<CottonGrowthStage, GrowthStageVisual> = {
   squaring: {
     label: 'Squaring / Budding',
     shortLabel: 'Squaring',
-    color: '#10b981',
-    badgeClass: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+    color: '#059669',
+    badgeClass: 'text-emerald-800 bg-emerald-100 border-emerald-300',
     heightScale: 0.78,
     dayRange: 'DAS 51–75',
     description: 'Pinhead square initiation & high nutrient demand',
@@ -93,8 +105,8 @@ export const GROWTH_STAGE_META: Record<CottonGrowthStage, GrowthStageVisual> = {
   flowering: {
     label: 'Flowering & Boll Set',
     shortLabel: 'Flowering',
-    color: '#06b6d4',
-    badgeClass: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
+    color: '#0284c7',
+    badgeClass: 'text-sky-800 bg-sky-100 border-sky-300',
     heightScale: 0.94,
     dayRange: 'DAS 76–110',
     description: 'White/pink bloom pollination & young green boll growth',
@@ -102,8 +114,8 @@ export const GROWTH_STAGE_META: Record<CottonGrowthStage, GrowthStageVisual> = {
   boll_open: {
     label: 'Open Boll / Harvest Ready',
     shortLabel: 'Open Boll',
-    color: '#f8fafc',
-    badgeClass: 'text-slate-100 bg-slate-200/15 border-slate-300/40',
+    color: '#0f766e',
+    badgeClass: 'text-teal-900 bg-teal-100 border-teal-400',
     heightScale: 1.0,
     dayRange: 'DAS 111–145',
     description: 'Lint fiber maturation, boll dehiscence & autonomous picking window',
@@ -117,15 +129,17 @@ export interface TwinLayerMeta {
 }
 
 export const TWIN_LAYERS: TwinLayerMeta[] = [
-  { id: 'hudMarkers', label: '3D HUD Markers', description: 'Floating plot & asset telemetry pins' },
-  { id: 'irrigation', label: 'Drip Irrigation', description: 'Active lateral drip lines & flow pulse' },
-  { id: 'moistureHeatmap', label: 'Soil Moisture', description: 'Soil hydration tint across plots' },
-  { id: 'maturityOverlay', label: 'Crop Maturity Map', description: 'Drone/CV boll maturity overlay' },
+  { id: 'plotBoundaries', label: 'Plot Boundaries', description: 'Farm plot perimeter borders' },
+  { id: 'soilSensors', label: 'IoT & Soil Sensors', description: 'Moisture, temp/humidity & valve pins' },
+  { id: 'irrigation', label: 'Irrigation Infrastructure', description: 'Supply trunks, drip lines & reservoir' },
+  { id: 'maturityOverlay', label: 'Crop Maturity Indicators', description: 'Boll maturity zones across plots' },
+  { id: 'robotPaths', label: 'Robot Operating Zones', description: 'Rover corridors & patrol rings' },
+  { id: 'droneScans', label: 'Drone Flight Paths', description: 'Aerial scan cones & UAV trajectories' },
+  { id: 'collectionPoints', label: 'Collection Points', description: 'Collection hub & bale dock markers' },
   { id: 'vegetationNdvi', label: 'NDVI Vegetation', description: 'Canopy vigor & chlorophyll index' },
   { id: 'stressOverlay', label: 'Stress & Anomaly', description: 'Pest, disease & water stress zones' },
-  { id: 'growthStages', label: 'Stage Rings', description: 'Phenological stage perimeter indicators' },
-  { id: 'droneScans', label: 'Drone Scan Cones', description: 'Aerial multispectral sensor sweeps' },
-  { id: 'robotPaths', label: 'Rover Corridors', description: 'Autonomous ground navigation lanes' },
+  { id: 'moistureHeatmap', label: 'Soil Moisture Tint', description: 'Soil hydration tint across beds' },
+  { id: 'hudMarkers', label: '3D Labels', description: 'Floating plot & asset identification pins' },
 ];
 
 export const HARVEST_LIFECYCLE_STEPS: {

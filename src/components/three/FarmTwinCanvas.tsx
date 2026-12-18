@@ -1,5 +1,7 @@
 import React, { Suspense, useRef } from 'react';
+import { Sky } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { CAMERA_PRESETS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 import { AutonomousRobots } from './AutonomousRobots';
@@ -7,6 +9,7 @@ import { CameraRig } from './CameraRig';
 import { CottonPlots } from './CottonPlots';
 import { DroneFleet } from './DroneFleet';
 import { FarmInfrastructure } from './FarmInfrastructure';
+import { IoTSensors3D } from './IoTSensors3D';
 import { TerrainAndRoads } from './TerrainAndRoads';
 
 const SimulationLoopBridge: React.FC = () => {
@@ -30,35 +33,51 @@ interface FarmTwinCanvasProps {
 
 export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = false }) => {
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
-  const initialPos = CAMERA_PRESETS.overview.position;
+  const initialPos = CAMERA_PRESETS.isometric.position;
 
   return (
-    <div className="relative h-full w-full bg-[#04080c]">
+    <div className="relative h-full w-full bg-[#cbe7f7]">
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: initialPos, fov: 42, near: 0.5, far: 250 }}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+        camera={{ position: initialPos, fov: 42, near: 0.5, far: 260 }}
         onPointerMissed={() => selectEntity(null, false)}
       >
-        <color attach="background" args={['#050b12']} />
-        <fog attach="fog" args={['#050b12', 48, 128]} />
+        {/* Bright Clear Daytime Sky & Horizon */}
+        <color attach="background" args={['#b8ddf4']} />
+        <fog attach="fog" args={['#d6ecf8', 75, 185]} />
+        <Sky
+          distance={450000}
+          sunPosition={[60, 48, 35]}
+          turbidity={2.8}
+          rayleigh={0.8}
+          mieCoefficient={0.004}
+          mieDirectionalG={0.8}
+        />
 
-        {/* Atmospheric Lighting */}
-        <hemisphereLight args={['#a5f3fc', '#0f172a', 0.68]} />
+        {/* Natural Daylight Illumination */}
+        <ambientLight intensity={0.45} color="#ffffff" />
+        <hemisphereLight args={['#e0f2fe', '#7c6a4f', 0.85]} />
         <directionalLight
-          position={[28, 36, 22]}
-          intensity={1.75}
-          color="#fffbeb"
+          position={[34, 44, 26]}
+          intensity={2.15}
+          color="#fff9eb"
           castShadow
           shadow-mapSize={[2048, 2048]}
+          shadow-bias={-0.0004}
           shadow-camera-near={5}
-          shadow-camera-far={110}
-          shadow-camera-left={-38}
-          shadow-camera-right={38}
-          shadow-camera-top={32}
-          shadow-camera-bottom={-32}
+          shadow-camera-far={120}
+          shadow-camera-left={-40}
+          shadow-camera-right={40}
+          shadow-camera-top={34}
+          shadow-camera-bottom={-34}
         />
-        <directionalLight position={[-24, 18, -20]} intensity={0.45} color="#38bdf8" />
+        <directionalLight position={[-28, 22, -20]} intensity={0.55} color="#dbeafe" />
 
         <Suspense fallback={null}>
           <SimulationLoopBridge />
@@ -66,6 +85,7 @@ export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = fals
           <TerrainAndRoads />
           <CottonPlots />
           <FarmInfrastructure />
+          <IoTSensors3D />
           <AutonomousRobots />
           <DroneFleet />
         </Suspense>

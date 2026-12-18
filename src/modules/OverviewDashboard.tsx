@@ -90,10 +90,10 @@ export const OverviewDashboard: React.FC = () => {
       {/* Interactive Plot Status Matrix */}
       <GlassCard className="p-3.5">
         <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
             Cotton Plot Matrix (Click to Focus in 3D)
           </h3>
-          <span className="font-mono text-[11px] text-slate-400">Priority Ranked</span>
+          <span className="font-mono text-[11px] font-medium text-emerald-700">Priority Ranked</span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {plots.map((plot) => {
@@ -106,26 +106,26 @@ export const OverviewDashboard: React.FC = () => {
                 onClick={() => selectEntity({ type: 'plot', id: plot.id })}
                 className={`flex items-center justify-between rounded-lg border p-2.5 text-left transition ${
                   isSelected
-                    ? 'border-emerald-400/70 bg-emerald-500/10'
-                    : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                    ? 'border-emerald-600 bg-emerald-50/80 shadow-sm'
+                    : 'border-slate-200 bg-slate-50/70 hover:border-emerald-300 hover:bg-white'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-100">
+                    <span className="font-mono text-xs font-bold text-slate-900">
                       PLOT {plot.code}
                     </span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] ${stageMeta.badgeClass}`}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${stageMeta.badgeClass}`}
                     >
                       {stageMeta.shortLabel}
                     </span>
                   </div>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-400">{plot.name}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-600">{plot.name}</p>
                 </div>
                 <div className="text-right font-mono text-[11px]">
-                  <div className="text-cyan-300">{plot.soil.moisturePct}% H₂O</div>
-                  <div className="text-emerald-300">
+                  <div className="font-semibold text-sky-700">{plot.soil.moisturePct}% H₂O</div>
+                  <div className="font-semibold text-emerald-700">
                     {plot.harvestedKg > 0 ? `${plot.harvestedKg} kg picked` : `NDVI ${plot.ndvi.toFixed(2)}`}
                   </div>
                 </div>
@@ -138,21 +138,21 @@ export const OverviewDashboard: React.FC = () => {
       {/* Live Digital Twin Synchronization Log */}
       <GlassCard className="p-3.5">
         <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            <Radio className="h-3.5 w-3.5 text-emerald-400" />
+          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+            <Radio className="h-3.5 w-3.5 text-emerald-700" />
             Physical-to-Digital Sync Log
           </h3>
-          <span className="font-mono text-[10px] text-emerald-400">LIVE FEEDBACK LOOP</span>
+          <span className="font-mono text-[10px] font-semibold text-emerald-700">LIVE FEEDBACK LOOP</span>
         </div>
         <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
           {operationalEvents.map((evt) => (
             <div
               key={evt.id}
-              className="flex items-start justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/55 px-2.5 py-1.5 text-xs"
+              className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs"
             >
               <div>
-                <div className="font-medium text-slate-100">{evt.title}</div>
-                <div className="text-[11px] text-slate-400">{evt.detail}</div>
+                <div className="font-semibold text-slate-900">{evt.title}</div>
+                <div className="text-[11px] text-slate-600">{evt.detail}</div>
               </div>
               <span className="shrink-0 font-mono text-[10px] text-slate-500">{evt.timestamp}</span>
             </div>
@@ -163,10 +163,10 @@ export const OverviewDashboard: React.FC = () => {
       {/* Active Alerts */}
       <GlassCard className="p-3.5">
         <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
             Autonomous Decision &amp; Alert Feed
           </h3>
-          <span className="font-mono text-[11px] text-amber-300">
+          <span className="font-mono text-[11px] font-semibold text-amber-700">
             {alerts.filter((a) => !a.acknowledged).length} Unresolved
           </span>
         </div>
@@ -176,22 +176,22 @@ export const OverviewDashboard: React.FC = () => {
               key={alert.id}
               className={`flex items-start justify-between gap-3 rounded-lg border p-2.5 text-xs ${
                 alert.acknowledged
-                  ? 'border-slate-800/70 bg-slate-900/40 opacity-70'
-                  : 'border-amber-500/30 bg-amber-500/5'
+                  ? 'border-slate-200 bg-slate-50 opacity-75'
+                  : 'border-amber-200 bg-amber-50/70'
               }`}
             >
               <div className="flex items-start gap-2.5">
                 {alert.severity === 'warning' ? (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 ) : (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 )}
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-100">{alert.title}</span>
+                    <span className="font-semibold text-slate-900">{alert.title}</span>
                     <span className="font-mono text-[10px] text-slate-500">{alert.timestamp}</span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">{alert.detail}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">{alert.detail}</p>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -202,7 +202,7 @@ export const OverviewDashboard: React.FC = () => {
                       const type = alert.targetEntityId!.startsWith('rob') ? 'robot' : 'plot';
                       selectEntity({ type, id: alert.targetEntityId! });
                     }}
-                    className="rounded border border-slate-700 bg-slate-800/80 p-1 text-slate-300 hover:border-cyan-400 hover:text-cyan-300"
+                    className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
                     title="Focus in 3D"
                   >
                     <Eye className="h-3.5 w-3.5" />
@@ -212,7 +212,7 @@ export const OverviewDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => acknowledgeAlert(alert.id)}
-                    className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 hover:bg-emerald-500/25"
+                    className="rounded border border-emerald-600 bg-emerald-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-emerald-700"
                   >
                     Ack
                   </button>
