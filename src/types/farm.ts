@@ -9,10 +9,29 @@ export type IrrigationMode = 'auto' | 'active' | 'standby' | 'scheduled';
 
 export type PlotHealthStatus = 'optimal' | 'watch' | 'stress';
 
-export interface Vector3Tuple {
-  x: number;
-  y: number;
-  z: number;
+export type PlantAnomalyType =
+  | 'none'
+  | 'moisture_stress'
+  | 'alternaria_leaf_spot'
+  | 'bollworm_risk'
+  | 'nitrogen_deficit';
+
+export interface CottonPlantRecord {
+  id: string;
+  plotId: string;
+  row: number;
+  col: number;
+  position: [number, number, number]; // world-local relative to plot center
+  rotationY: number;
+  scaleJitter: number;
+  stage: CottonGrowthStage;
+  openBolls: number;
+  unopenedBolls: number;
+  pickedBolls: number;
+  maturityPct: number;
+  cvConfidencePct: number;
+  anomaly: PlantAnomalyType;
+  lastScannedAt: string | null;
 }
 
 export interface SoilProfile {
@@ -40,10 +59,16 @@ export interface CottonPlot {
   bollDensityPerSqM: number;
   predictedYieldKgHa: number;
   harvestReadinessPct: number;
+  harvestConfidencePct: number;
+  harvestPriorityRank: number;
+  revisitDays: number | null;
+  revisitReason: string;
   pestRiskScore: number; // 0-100
+  detectedDiseaseLabel: string;
   status: PlotHealthStatus;
   irrigationMode: IrrigationMode;
   targetMoisturePct: number;
+  harvestedKg: number;
   soil: SoilProfile;
   position: [number, number, number];
   size: [number, number]; // [width, depth] in scene meters
@@ -75,6 +100,14 @@ export interface ChargingStation {
   status: 'online' | 'charging' | 'standby';
 }
 
+export interface StorageEnvironment {
+  chamberTempC: number;
+  chamberHumidityPct: number;
+  baleEquilibriumMoisturePct: number;
+  ventilationMode: 'auto_dehumidify' | 'ambient_vent' | 'sealed';
+  storageAlert: string | null;
+}
+
 export interface CollectionHub {
   id: string;
   name: string;
@@ -84,4 +117,5 @@ export interface CollectionHub {
   activeLots: number;
   moistureAvgPct: number;
   status: 'receiving' | 'ready' | 'dispatching';
+  storageEnv: StorageEnvironment;
 }

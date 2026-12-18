@@ -6,10 +6,15 @@ import {
   INITIAL_ALERTS,
   INITIAL_CHARGING_STATION,
   INITIAL_COLLECTION_HUB,
+  INITIAL_DRONE_REPORTS,
   INITIAL_DRONES,
   INITIAL_HARVEST_SCHEDULE,
+  INITIAL_IOT_HISTORY,
+  INITIAL_OPERATIONAL_EVENTS,
+  INITIAL_PLANTS,
   INITIAL_PLOTS,
   INITIAL_ROBOTS,
+  INITIAL_SATELLITE_INDICATOR,
   INITIAL_TRACEABILITY_LOTS,
   INITIAL_WEATHER_STATIONS,
 } from '../simulation/farmDataset';
@@ -21,9 +26,14 @@ import {
   ChargingStation,
   CollectionHub,
   CottonBatchLot,
+  CottonPlantRecord,
   CottonPlot,
+  DroneMissionReport,
   HarvestScheduleItem,
+  IoTHistorySample,
   IrrigationMode,
+  OperationalEvent,
+  SatelliteIndicator,
   SelectedEntity,
   SimulationParams,
   SystemAlert,
@@ -41,6 +51,7 @@ interface EnvirobotState {
   initialized: boolean;
   elapsedSec: number;
   plots: CottonPlot[];
+  plants: CottonPlantRecord[];
   robots: AutonomousRobot[];
   drones: AutonomousDrone[];
   weatherStations: WeatherStation[];
@@ -49,24 +60,33 @@ interface EnvirobotState {
   alerts: SystemAlert[];
   harvestSchedule: HarvestScheduleItem[];
   traceabilityLots: CottonBatchLot[];
+  satelliteIndicator: SatelliteIndicator;
+  droneReports: DroneMissionReport[];
+  iotHistory: IoTHistorySample[];
+  operationalEvents: OperationalEvent[];
   simulationParams: SimulationParams;
 
   activeLayers: Record<TwinLayerId, boolean>;
   cameraPreset: CameraPresetId;
   cameraFocusRequest: CameraFocusRequest | null;
   selectedEntity: SelectedEntity | null;
+  selectedPlantId: string | null;
   twinStageExpanded: boolean;
 
   initializeFromService: () => Promise<void>;
   tickSimulation: (dtSec: number) => void;
   selectEntity: (entity: SelectedEntity | null, focusCamera?: boolean) => void;
+  selectPlant: (plantId: string, focusCamera?: boolean) => void;
   setCameraPreset: (presetId: CameraPresetId) => void;
   focusCoordinates: (target: [number, number, number], offset?: [number, number, number]) => void;
   toggleLayer: (layerId: TwinLayerId) => void;
   setTwinStageExpanded: (expanded: boolean) => void;
 
   setPlotIrrigation: (plotId: string, mode: IrrigationMode) => void;
-  commandRobot: (robotId: string, action: 'deploy' | 'charge' | 'pause') => void;
+  commandRobot: (robotId: string, action: 'deploy' | 'charge' | 'pause' | 'offload') => void;
+  assignRobotTask: (robotId: string, plotId: string) => void;
+  triggerPlotHarvest: (plotId: string) => void;
+  launchDroneMission: (droneId: string, plotId: string) => void;
   commandDrone: (droneId: string, action: 'launch' | 'dock') => void;
   acknowledgeAlert: (alertId: string) => void;
   updateSimulationParams: (partial: Partial<SimulationParams>) => void;
@@ -77,6 +97,9 @@ const DEFAULT_LAYERS: Record<TwinLayerId, boolean> = {
   hudMarkers: true,
   irrigation: true,
   moistureHeatmap: false,
+  maturityOverlay: false,
+  vegetationNdvi: false,
+  stressOverlay: false,
   growthStages: true,
   droneScans: true,
   robotPaths: true,
@@ -86,6 +109,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   initialized: false,
   elapsedSec: 0,
   plots: INITIAL_PLOTS,
+  plants: INITIAL_PLANTS,
   robots: INITIAL_ROBOTS,
   drones: INITIAL_DRONES,
   weatherStations: INITIAL_WEATHER_STATIONS,
@@ -94,12 +118,17 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   alerts: INITIAL_ALERTS,
   harvestSchedule: INITIAL_HARVEST_SCHEDULE,
   traceabilityLots: INITIAL_TRACEABILITY_LOTS,
+  satelliteIndicator: INITIAL_SATELLITE_INDICATOR,
+  droneReports: INITIAL_DRONE_REPORTS,
+  iotHistory: INITIAL_IOT_HISTORY,
+  operationalEvents: INITIAL_OPERATIONAL_EVENTS,
   simulationParams: DEFAULT_SIMULATION_PARAMS,
 
   activeLayers: DEFAULT_LAYERS,
   cameraPreset: 'overview',
   cameraFocusRequest: null,
   selectedEntity: { type: 'plot', id: 'plot-a1' },
+  selectedPlantId: INITIAL_PLANTS[0]?.id ?? null,
   twinStageExpanded: false,
 
   initializeFromService: async () => {
@@ -107,6 +136,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     set({
       initialized: true,
       plots: snapshot.plots,
+      plants: snapshot.plants,
       robots: snapshot.robots,
       drones: snapshot.drones,
       weatherStations: snapshot.weatherStations,
@@ -115,6 +145,10 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       alerts: snapshot.alerts,
       harvestSchedule: snapshot.harvestSchedule,
       traceabilityLots: snapshot.traceabilityLots,
+      satelliteIndicator: snapshot.satelliteIndicator,
+      droneReports: snapshot.droneReports,
+      iotHistory: snapshot.iotHistory,
+      operationalEvents: snapshot.operationalEvents,
     });
   },
 
@@ -122,23 +156,39 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     const state = get();
     if (state.simulationParams.timeScale === 0) return;
 
-    const nextElapsed = state.elapsedSec + dtSec * state.simulationParams.timeScale;
+    const prevElapsedSec = state.elapsedSec;
+    const nextElapsed = prevElapsedSec + dtSec * state.simulationParams.timeScale;
     const stepped = stepFarmSimulation({
       elapsedSec: nextElapsed,
+      prevElapsedSec,
       dtSec,
       plots: state.plots,
+      plants: state.plants,
       robots: state.robots,
       drones: state.drones,
       weatherStations: state.weatherStations,
+      collectionHub: state.collectionHub,
+      harvestSchedule: state.harvestSchedule,
+      traceabilityLots: state.traceabilityLots,
+      droneReports: state.droneReports,
+      iotHistory: state.iotHistory,
+      operationalEvents: state.operationalEvents,
       params: state.simulationParams,
     });
 
     set({
       elapsedSec: nextElapsed,
       plots: stepped.plots,
+      plants: stepped.plants,
       robots: stepped.robots,
       drones: stepped.drones,
       weatherStations: stepped.weatherStations,
+      collectionHub: stepped.collectionHub,
+      harvestSchedule: stepped.harvestSchedule,
+      traceabilityLots: stepped.traceabilityLots,
+      droneReports: stepped.droneReports,
+      iotHistory: stepped.iotHistory,
+      operationalEvents: stepped.operationalEvents,
     });
   },
 
@@ -153,8 +203,22 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     if (entity.type === 'plot') {
       const plot = state.plots.find((p) => p.id === entity.id);
       if (plot) {
+        const firstPlant = state.plants.find((pl) => pl.plotId === plot.id);
+        if (firstPlant) set({ selectedPlantId: firstPlant.id });
         target = [plot.position[0], 0.5, plot.position[2]];
         offset = [12, 10, 13];
+      }
+    } else if (entity.type === 'plant') {
+      const plant = state.plants.find((pl) => pl.id === entity.id);
+      const plot = plant ? state.plots.find((p) => p.id === plant.plotId) : undefined;
+      if (plant && plot) {
+        set({ selectedPlantId: plant.id });
+        target = [
+          plot.position[0] + plant.position[0],
+          0.65,
+          plot.position[2] + plant.position[2],
+        ];
+        offset = [4.5, 3.8, 5.0];
       }
     } else if (entity.type === 'robot') {
       const robot = state.robots.find((r) => r.id === entity.id);
@@ -185,6 +249,10 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     if (target) {
       get().focusCoordinates(target, offset);
     }
+  },
+
+  selectPlant: (plantId, focusCamera = true) => {
+    get().selectEntity({ type: 'plant', id: plantId }, focusCamera);
   },
 
   setCameraPreset: (presetId) => {
@@ -221,25 +289,142 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
 
   setPlotIrrigation: (plotId, mode) => {
     void farmService.setPlotIrrigationMode(plotId, mode);
-    set((state) => ({
-      plots: state.plots.map((p) => (p.id === plotId ? { ...p, irrigationMode: mode } : p)),
-    }));
+    set((state) => {
+      const plot = state.plots.find((p) => p.id === plotId);
+      const evt: OperationalEvent = {
+        id: `evt-irr-${Date.now()}`,
+        timestamp: new Date().toTimeString().slice(0, 8),
+        category: 'iot',
+        title: `Irrigation Set to ${mode.toUpperCase()} · Plot ${plot?.code ?? ''}`,
+        detail: `Drip manifold updated via Digital Twin control loop.`,
+        plotCode: plot?.code,
+      };
+      return {
+        plots: state.plots.map((p) => (p.id === plotId ? { ...p, irrigationMode: mode } : p)),
+        operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
+      };
+    });
   },
 
   commandRobot: (robotId, action) => {
-    void farmService.dispatchRobotAction(robotId, action);
+    if (action !== 'offload') {
+      void farmService.dispatchRobotAction(robotId, action);
+    }
     set((state) => ({
       robots: state.robots.map((r) => {
         if (r.id !== robotId) return r;
-        if (action === 'charge') return { ...r, state: 'charging', speedMs: 0 };
-        if (action === 'pause') return { ...r, state: 'idle', speedMs: 0 };
+        if (action === 'charge') {
+          return { ...r, state: 'charging', speedMs: 0, currentTaskLabel: 'Docked at Solar Bay' };
+        }
+        if (action === 'pause') {
+          return { ...r, state: 'idle', speedMs: 0, currentTaskLabel: 'Paused by Operator' };
+        }
+        if (action === 'offload') {
+          return {
+            ...r,
+            state: 'returning_to_hub',
+            speedMs: 2.8,
+            currentTaskLabel: 'Returning to Collection Hub for Weighing',
+          };
+        }
         return {
           ...r,
-          state: r.role === 'weeder' ? 'patrolling' : 'active',
+          state: r.role === 'harvester' ? 'navigating' : r.role === 'weeder' ? 'patrolling' : 'active',
           speedMs: r.role === 'weeder' ? 1.45 : 1.15,
         };
       }),
     }));
+  },
+
+  assignRobotTask: (robotId, plotId) => {
+    void farmService.assignRobotToPlot(robotId, plotId);
+    set((state) => {
+      const targetPlot = state.plots.find((p) => p.id === plotId);
+      if (!targetPlot) return state;
+      const robot = state.robots.find((r) => r.id === robotId);
+      const evt: OperationalEvent = {
+        id: `evt-assign-${Date.now()}`,
+        timestamp: new Date().toTimeString().slice(0, 8),
+        category: 'robotics',
+        title: `${robot?.callsign ?? robotId} Assigned to Plot ${targetPlot.code}`,
+        detail: `Task planning dispatched autonomous navigation to ${targetPlot.name}.`,
+        plotCode: targetPlot.code,
+      };
+      return {
+        robots: state.robots.map((r) =>
+          r.id === robotId
+            ? {
+                ...r,
+                assignedPlotId: plotId,
+                patrolCenter: targetPlot.position,
+                waypointIndex: 0,
+                taskProgressPct: 0,
+                state: r.role === 'harvester' ? 'navigating' : 'patrolling',
+                speedMs: r.role === 'weeder' ? 1.45 : 1.25,
+                currentTaskLabel:
+                  r.role === 'harvester'
+                    ? `Selective Open-Boll Harvest · Plot ${targetPlot.code}`
+                    : `Autonomous Field Mission · Plot ${targetPlot.code}`,
+              }
+            : r
+        ),
+        operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
+      };
+    });
+  },
+
+  triggerPlotHarvest: (plotId) => {
+    const state = get();
+    const harvester =
+      state.robots.find((r) => r.role === 'harvester' && r.assignedPlotId === plotId) ??
+      state.robots.find((r) => r.role === 'harvester');
+    if (harvester) {
+      get().assignRobotTask(harvester.id, plotId);
+      set((s) => ({
+        harvestSchedule: s.harvestSchedule.map((h) =>
+          h.plotId === plotId
+            ? { ...h, status: 'in_progress', currentLifecycleStep: 'robot_navigation' }
+            : h
+        ),
+      }));
+      get().selectEntity({ type: 'robot', id: harvester.id });
+    }
+  },
+
+  launchDroneMission: (droneId, plotId) => {
+    void farmService.launchDroneMission(droneId, plotId);
+    set((state) => {
+      const targetPlot = state.plots.find((p) => p.id === plotId);
+      const drone = state.drones.find((d) => d.id === droneId);
+      if (!targetPlot || !drone) return state;
+
+      const evt: OperationalEvent = {
+        id: `evt-msn-${Date.now()}`,
+        timestamp: new Date().toTimeString().slice(0, 8),
+        category: 'drone',
+        title: `${drone.callsign} Scan Launched · Plot ${targetPlot.code}`,
+        detail: `Aerial ${drone.role} grid pass initiated over ${targetPlot.name}.`,
+        plotCode: targetPlot.code,
+      };
+
+      return {
+        drones: state.drones.map((d) =>
+          d.id === droneId
+            ? {
+                ...d,
+                state: 'scanning',
+                assignedPlotId: plotId,
+                altitudeM: 9.6,
+                speedMs: 3.8,
+                missionProgressPct: 5,
+                orbitCenter: [targetPlot.position[0], 9.6, targetPlot.position[2]],
+                orbitRadius: 5.5,
+              }
+            : d
+        ),
+        operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
+      };
+    });
   },
 
   commandDrone: (droneId, action) => {
@@ -258,7 +443,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
           speedMs: 3.6,
           altitudeM: 9.8,
           orbitCenter,
-          orbitRadius: d.orbitRadius > 0 ? d.orbitRadius : 6.8,
+          orbitRadius: d.orbitRadius > 0 ? d.orbitRadius : 5.5,
           assignedPlotId: d.assignedPlotId ?? fallbackPlot?.id ?? null,
         };
       }),
@@ -279,9 +464,16 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     set({
       elapsedSec: 0,
       plots: INITIAL_PLOTS,
+      plants: INITIAL_PLANTS,
       robots: INITIAL_ROBOTS,
       drones: INITIAL_DRONES,
       weatherStations: INITIAL_WEATHER_STATIONS,
+      collectionHub: INITIAL_COLLECTION_HUB,
+      harvestSchedule: INITIAL_HARVEST_SCHEDULE,
+      traceabilityLots: INITIAL_TRACEABILITY_LOTS,
+      droneReports: INITIAL_DRONE_REPORTS,
+      iotHistory: INITIAL_IOT_HISTORY,
+      operationalEvents: INITIAL_OPERATIONAL_EVENTS,
       simulationParams: DEFAULT_SIMULATION_PARAMS,
     }),
 }));

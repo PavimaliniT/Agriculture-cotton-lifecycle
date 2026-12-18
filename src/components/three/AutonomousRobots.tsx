@@ -22,11 +22,14 @@ export const AutonomousRobots: React.FC = () => {
       {robots.map((robot) => {
         const isSelected = selectedEntity?.type === 'robot' && selectedEntity.id === robot.id;
         const accent = ROLE_COLORS[robot.role];
+        const isPicking = robot.state === 'selective_picking';
+        const isScanning = robot.state === 'scanning_plant' || isPicking;
+        const hopperFill = Math.max(0.08, Math.min(1, robot.payloadKg / Math.max(1, robot.payloadMaxKg)));
 
         return (
           <React.Fragment key={robot.id}>
             {/* Patrol Corridor Indicator */}
-            {showPaths && robot.state !== 'charging' && (
+            {showPaths && robot.state !== 'charging' && robot.state !== 'idle' && (
               <mesh
                 position={[robot.patrolCenter[0], 0.165, robot.patrolCenter[2]]}
                 rotation={[-Math.PI / 2, 0, 0]}
@@ -68,7 +71,7 @@ export const AutonomousRobots: React.FC = () => {
                 />
               </mesh>
 
-              {/* Role-Specific Attachments */}
+              {/* Harvester Selective Picking Arm, CV Scanner & Dynamic Cotton Hopper */}
               {robot.role === 'harvester' && (
                 <>
                   {/* Front Picking Drum */}
@@ -76,10 +79,42 @@ export const AutonomousRobots: React.FC = () => {
                     <cylinderGeometry args={[0.18, 0.18, 0.95, 10]} />
                     <meshStandardMaterial color="#94a3b8" metalness={0.7} />
                   </mesh>
-                  {/* Rear Cotton Hopper with White Lint */}
+
+                  {/* Articulated Selective Picking Arm */}
+                  <group position={[-0.36, 0.72, 0.42]} rotation={[0, 0, isPicking ? -0.45 : -0.1]}>
+                    <mesh position={[-0.18, 0.14, 0.12]} rotation={[0.3, 0, 0.6]}>
+                      <boxGeometry args={[0.08, 0.48, 0.08]} />
+                      <meshStandardMaterial color="#38bdf8" metalness={0.6} />
+                    </mesh>
+                    {isPicking && (
+                      <mesh position={[-0.34, 0.28, 0.22]}>
+                        <sphereGeometry args={[0.07, 8, 8]} />
+                        <meshBasicMaterial color="#34d399" />
+                      </mesh>
+                    )}
+                  </group>
+
+                  {/* CV Vision Detection Beam toward cotton row */}
+                  {isScanning && (
+                    <mesh position={[-0.55, 0.62, 0.25]} rotation={[0, 0, Math.PI / 2.4]}>
+                      <coneGeometry args={[0.28, 0.75, 12, 1, true]} />
+                      <meshBasicMaterial
+                        color={isPicking ? '#10b981' : '#06b6d4'}
+                        transparent
+                        opacity={0.35}
+                        depthWrite={false}
+                      />
+                    </mesh>
+                  )}
+
+                  {/* Rear Cotton Hopper Frame + Dynamic White Lint Fill */}
                   <mesh position={[0, 0.85, -0.22]} castShadow>
-                    <boxGeometry args={[0.74, 0.34, 0.68]} />
-                    <meshStandardMaterial color="#f8fafc" roughness={0.65} />
+                    <boxGeometry args={[0.76, 0.36, 0.7]} />
+                    <meshStandardMaterial color="#334155" wireframe />
+                  </mesh>
+                  <mesh position={[0, 0.68 + hopperFill * 0.18, -0.22]} castShadow>
+                    <boxGeometry args={[0.72, Math.max(0.05, hopperFill * 0.35), 0.66]} />
+                    <meshStandardMaterial color="#f8fafc" roughness={0.6} />
                   </mesh>
                 </>
               )}
@@ -127,7 +162,7 @@ export const AutonomousRobots: React.FC = () => {
 
               {/* Floating Telemetry Tag */}
               {showMarkers && (
-                <Html position={[0, 1.55, 0]} center distanceFactor={24}>
+                <Html position={[0, 1.65, 0]} center distanceFactor={24}>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -140,7 +175,7 @@ export const AutonomousRobots: React.FC = () => {
                         : 'border-slate-700/80 bg-slate-950/85 text-slate-200'
                     }`}
                   >
-                    🤖 {robot.callsign} · {Math.round(robot.batteryPct)}%
+                    🤖 {robot.callsign} · {robot.state.replace('_', ' ')} · {Math.round(robot.batteryPct)}%
                   </button>
                 </Html>
               )}

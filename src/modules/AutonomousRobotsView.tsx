@@ -1,5 +1,5 @@
-import React from 'react';
-import { BatteryCharging, Bot, Eye, Pause, Play, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { BatteryCharging, Bot, Eye, PackagePlus, Pause, Play, Send, Zap } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
 import { GlassCard } from '../components/ui/GlassCard';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -7,18 +7,66 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 
 export const AutonomousRobotsView: React.FC = () => {
   const robots = useEnvirobotStore((s) => s.robots);
+  const plots = useEnvirobotStore((s) => s.plots);
   const chargingStation = useEnvirobotStore((s) => s.chargingStation);
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const commandRobot = useEnvirobotStore((s) => s.commandRobot);
+  const assignRobotTask = useEnvirobotStore((s) => s.assignRobotTask);
+
+  const [dispatchRobotId, setDispatchRobotId] = useState(robots[0]?.id ?? 'rob-01');
+  const [dispatchPlotId, setDispatchPlotId] = useState(plots[0]?.id ?? 'plot-a1');
 
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Autonomous Robots"
-        subtitle="Field rovers for selective boll picking, mechanical weeding & precision spraying"
+        title="Autonomous Cotton-Picking & Field Robotics"
+        subtitle="Inter-row navigation, selective open-boll harvesting, weighing & machine health"
         icon={<Bot className="h-4 w-4" />}
       />
+
+      {/* Interactive Task Assignment Panel */}
+      <GlassCard className="p-3.5">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          Assign Autonomous Mission
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={dispatchRobotId}
+            onChange={(e) => setDispatchRobotId(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+          >
+            {robots.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.callsign} ({r.role})
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={dispatchPlotId}
+            onChange={(e) => setDispatchPlotId(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+          >
+            {plots.map((p) => (
+              <option key={p.id} value={p.id}>
+                Plot {p.code} — {p.growthStage}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              assignRobotTask(dispatchRobotId, dispatchPlotId);
+              selectEntity({ type: 'robot', id: dispatchRobotId });
+            }}
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/30"
+          >
+            <Send className="h-3.5 w-3.5" /> Assign &amp; Focus 3D
+          </button>
+        </div>
+      </GlassCard>
 
       {/* Solar Charging Station Summary */}
       <GlassCard
@@ -47,10 +95,12 @@ export const AutonomousRobotsView: React.FC = () => {
       <div className="space-y-2.5">
         {robots.map((robot) => {
           const isSelected = selectedEntity?.type === 'robot' && selectedEntity.id === robot.id;
+          const isActive =
+            robot.state !== 'idle' && robot.state !== 'charging';
           const badgeTone =
-            robot.state === 'active' || robot.state === 'patrolling'
+            robot.state === 'selective_picking' || robot.state === 'active'
               ? 'emerald'
-              : robot.state === 'charging'
+              : robot.state === 'charging' || robot.state === 'returning_to_hub' || robot.state === 'offloading'
                 ? 'cyan'
                 : 'amber';
 
@@ -63,14 +113,14 @@ export const AutonomousRobotsView: React.FC = () => {
                       {robot.callsign}
                     </span>
                     <StatusBadge
-                      label={robot.state.toUpperCase()}
+                      label={robot.state.replace(/_/g, ' ').toUpperCase()}
                       tone={badgeTone}
-                      pulse={robot.state === 'active' || robot.state === 'patrolling'}
+                      pulse={isActive}
                     />
                   </div>
-                  <p className="mt-0.5 text-[11px] capitalize text-slate-400">
-                    Role: {robot.role} · Firmware {robot.firmware} · Tasks Today:{' '}
-                    {robot.tasksCompletedToday}
+                  <p className="mt-0.5 text-[11px] text-slate-300">{robot.currentTaskLabel}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                    Motor {robot.machineHealth.motorTempC}°C · Actuator {robot.machineHealth.actuatorHealthPct}% · CV Cal {robot.machineHealth.visionCalibrationPct}%
                   </p>
                 </div>
 
@@ -79,29 +129,32 @@ export const AutonomousRobotsView: React.FC = () => {
                   onClick={() => selectEntity({ type: 'robot', id: robot.id })}
                   className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-slate-200 hover:border-emerald-400 hover:text-emerald-300"
                 >
-                  <Eye className="h-3 w-3" />
-                  Focus 3D
+                  <Eye className="h-3 w-3" /> Focus 3D
                 </button>
               </div>
 
-              <div className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
+              <div className="mt-3 grid grid-cols-4 gap-2 font-mono text-[11px]">
                 <div className="rounded-lg bg-slate-900/70 p-2">
                   <div className="text-slate-500">Battery</div>
                   <div className="text-emerald-300">{robot.batteryPct.toFixed(1)}%</div>
                 </div>
                 <div className="rounded-lg bg-slate-900/70 p-2">
-                  <div className="text-slate-500">Payload</div>
+                  <div className="text-slate-500">Hopper</div>
                   <div className="text-slate-100">
                     {robot.payloadKg}/{robot.payloadMaxKg} kg
                   </div>
                 </div>
                 <div className="rounded-lg bg-slate-900/70 p-2">
-                  <div className="text-slate-500">Speed</div>
-                  <div className="text-cyan-300">{robot.speedMs.toFixed(2)} m/s</div>
+                  <div className="text-slate-500">Bolls Picked</div>
+                  <div className="text-cyan-300">{robot.bollsPickedSession}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900/70 p-2">
+                  <div className="text-slate-500">Row Progress</div>
+                  <div className="text-amber-300">{robot.taskProgressPct}%</div>
                 </div>
               </div>
 
-              <div className="mt-3 flex items-center gap-2 border-t border-slate-800/80 pt-2.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-2.5">
                 <button
                   type="button"
                   onClick={() => commandRobot(robot.id, 'deploy')}
@@ -116,6 +169,15 @@ export const AutonomousRobotsView: React.FC = () => {
                 >
                   <Pause className="h-3 w-3" /> Pause
                 </button>
+                {robot.role === 'harvester' && (
+                  <button
+                    type="button"
+                    onClick={() => commandRobot(robot.id, 'offload')}
+                    className="flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/25"
+                  >
+                    <PackagePlus className="h-3 w-3" /> Offload &amp; Weigh
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => commandRobot(robot.id, 'charge')}

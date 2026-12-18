@@ -1,6 +1,23 @@
 export type RobotRole = 'harvester' | 'weeder' | 'sprayer' | 'scout';
 
-export type RobotState = 'active' | 'patrolling' | 'charging' | 'idle' | 'returning';
+export type RobotState =
+  | 'active'
+  | 'patrolling'
+  | 'navigating'
+  | 'scanning_plant'
+  | 'selective_picking'
+  | 'returning_to_hub'
+  | 'offloading'
+  | 'charging'
+  | 'idle';
+
+export interface MachineHealth {
+  motorTempC: number;
+  actuatorHealthPct: number;
+  visionCalibrationPct: number;
+  uptimeHours: number;
+  healthStatus: 'nominal' | 'service_soon';
+}
 
 export interface AutonomousRobot {
   id: string;
@@ -9,6 +26,11 @@ export interface AutonomousRobot {
   state: RobotState;
   batteryPct: number;
   assignedPlotId: string | null;
+  currentTaskLabel: string;
+  targetPlantId: string | null;
+  waypointIndex: number;
+  taskProgressPct: number;
+  bollsPickedSession: number;
   speedMs: number;
   position: [number, number, number];
   headingRad: number;
@@ -19,11 +41,44 @@ export interface AutonomousRobot {
   payloadMaxKg: number;
   tasksCompletedToday: number;
   firmware: string;
+  machineHealth: MachineHealth;
 }
 
 export type DroneRole = 'multispectral' | 'thermal' | 'spot_spray';
 
 export type DroneState = 'scanning' | 'transit' | 'docked' | 'returning';
+
+export interface DroneZoneCell {
+  zoneId: string;
+  row: number;
+  col: number;
+  ndvi: number;
+  maturityPct: number;
+  stressScore: number;
+}
+
+export interface DroneMissionReport {
+  missionId: string;
+  droneId: string;
+  plotId: string;
+  plotCode: string;
+  completedAt: string;
+  avgNdvi: number;
+  avgMaturityPct: number;
+  stressHotspots: number;
+  zones: DroneZoneCell[];
+}
+
+export interface SatelliteIndicator {
+  provider: string;
+  passTimestamp: string;
+  resolutionM: number;
+  regionalNdvi: number;
+  regionalEvi: number;
+  landSurfaceTempC: number;
+  regionalSoilMoistureIdx: number;
+  cloudCoverPct: number;
+}
 
 export interface AutonomousDrone {
   id: string;
@@ -34,6 +89,7 @@ export interface AutonomousDrone {
   altitudeM: number;
   speedMs: number;
   assignedPlotId: string | null;
+  missionProgressPct: number;
   position: [number, number, number];
   orbitCenter: [number, number, number];
   orbitRadius: number;

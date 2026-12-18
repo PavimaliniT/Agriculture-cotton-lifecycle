@@ -21,6 +21,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const plots = useEnvirobotStore((s) => s.plots);
+  const plants = useEnvirobotStore((s) => s.plants);
   const robots = useEnvirobotStore((s) => s.robots);
   const drones = useEnvirobotStore((s) => s.drones);
   const weatherStations = useEnvirobotStore((s) => s.weatherStations);
@@ -29,6 +30,37 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
 
   const renderSelectedInspector = () => {
     if (!selectedEntity) return null;
+
+    if (selectedEntity.type === 'plant') {
+      const plant = plants.find((pl) => pl.id === selectedEntity.id);
+      if (!plant) return null;
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-emerald-300">
+              PLANT R{plant.row + 1}·C{plant.col + 1} ({plant.plotId.toUpperCase()})
+            </span>
+            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-2 font-mono text-[11px]">
+            <div>
+              <div className="text-slate-500">Open Bolls</div>
+              <div className="text-slate-100">{plant.openBolls}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">Immature</div>
+              <div className="text-amber-300">{plant.unopenedBolls}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">CV Conf.</div>
+              <div className="text-emerald-300">{plant.cvConfidencePct}%</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     if (selectedEntity.type === 'plot') {
       const plot = plots.find((p) => p.id === selectedEntity.id);

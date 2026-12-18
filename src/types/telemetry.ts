@@ -1,3 +1,5 @@
+import { IrrigationMode } from './farm';
+
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 
 export interface SystemAlert {
@@ -11,6 +13,19 @@ export interface SystemAlert {
   acknowledged: boolean;
 }
 
+export type HarvestLifecycleStepId =
+  | 'field_observation'
+  | 'crop_analysis'
+  | 'maturity_assessment'
+  | 'task_planning'
+  | 'robot_navigation'
+  | 'selective_picking'
+  | 'collection'
+  | 'weighing'
+  | 'batch_identification'
+  | 'quality_grading'
+  | 'storage_monitoring';
+
 export interface HarvestScheduleItem {
   id: string;
   plotId: string;
@@ -19,10 +34,13 @@ export interface HarvestScheduleItem {
   windowLabel: string;
   readinessPct: number;
   estimatedYieldKg: number;
+  harvestedKg: number;
+  immatureBollsRemaining: number;
   assignedRobotIds: string[];
   moistureAtHarvestPct: number;
   priority: 'high' | 'medium' | 'scheduled';
   status: 'in_progress' | 'queued' | 'completed';
+  currentLifecycleStep: HarvestLifecycleStepId;
 }
 
 export interface TraceabilityStageEvent {
@@ -64,4 +82,29 @@ export interface AnalyticsForecastPoint {
   projectedYieldKg: number;
   waterSavedLiters: number;
   ndviAvg: number;
+}
+
+export interface IoTHistorySample {
+  tickLabel: string;
+  avgMoisturePct: number;
+  avgTempC: number;
+  avgHumidityPct: number;
+}
+
+export interface IrrigationRecommendation {
+  plotId: string;
+  plotCode: string;
+  action: 'activate_drip' | 'reduce_flow' | 'hold_for_harvest' | 'optimal';
+  recommendedMode: IrrigationMode;
+  reason: string;
+  waterDeltaLiters: number;
+}
+
+export interface OperationalEvent {
+  id: string;
+  timestamp: string;
+  category: 'cv_ai' | 'robotics' | 'drone' | 'iot' | 'harvest' | 'traceability';
+  title: string;
+  detail: string;
+  plotCode?: string;
 }

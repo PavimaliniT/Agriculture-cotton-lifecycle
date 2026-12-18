@@ -7,6 +7,7 @@ import {
   Droplets,
   Eye,
   LayoutDashboard,
+  Radio,
   Sprout,
 } from 'lucide-react';
 import { GROWTH_STAGE_META } from '../config/sceneConfig';
@@ -21,6 +22,7 @@ export const OverviewDashboard: React.FC = () => {
   const robots = useEnvirobotStore((s) => s.robots);
   const drones = useEnvirobotStore((s) => s.drones);
   const alerts = useEnvirobotStore((s) => s.alerts);
+  const operationalEvents = useEnvirobotStore((s) => s.operationalEvents);
   const collectionHub = useEnvirobotStore((s) => s.collectionHub);
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
@@ -34,16 +36,16 @@ export const OverviewDashboard: React.FC = () => {
     plots.reduce((acc, p) => acc + p.soil.moisturePct, 0) / Math.max(1, plots.length)
   ).toFixed(1);
   const activeFleet =
-    robots.filter((r) => r.state !== 'idle').length +
+    robots.filter((r) => r.state !== 'idle' && r.state !== 'charging').length +
     drones.filter((d) => d.state === 'scanning').length;
 
   return (
     <div className="space-y-4">
       <SectionHeader
         title="Command Overview"
-        subtitle="Real-time digital twin telemetry across cotton lifecycle, fleet & environment"
+        subtitle="Synchronized digital twin telemetry across AI crop vision, robotics, drones & IoT"
         icon={<LayoutDashboard className="h-4 w-4" />}
-        actions={<StatusBadge label="AUTONOMOUS MODE" tone="emerald" pulse />}
+        actions={<StatusBadge label="TWIN SYNC ACTIVE" tone="emerald" pulse />}
       />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -51,7 +53,7 @@ export const OverviewDashboard: React.FC = () => {
           label="Cultivated Area"
           value={totalArea}
           unit="Ha"
-          delta="6 Active Cotton Plots"
+          delta="144 Tracked Cotton Plants"
           deltaTone="positive"
           icon={<Sprout className="h-4 w-4" />}
           accentColor="emerald"
@@ -69,13 +71,13 @@ export const OverviewDashboard: React.FC = () => {
           label="Avg Soil Moisture"
           value={avgMoisture}
           unit="%"
-          delta="Drip Manifolds Active"
+          delta="AI Irrigation Active"
           deltaTone="neutral"
           icon={<Droplets className="h-4 w-4" />}
           accentColor="cyan"
         />
         <MetricTile
-          label="Active Units"
+          label="Active Fleet"
           value={activeFleet}
           unit={`/ ${robots.length + drones.length}`}
           delta="Rovers & Aerial UAVs"
@@ -91,7 +93,7 @@ export const OverviewDashboard: React.FC = () => {
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             Cotton Plot Matrix (Click to Focus in 3D)
           </h3>
-          <span className="font-mono text-[11px] text-slate-400">2-Sector Grid</span>
+          <span className="font-mono text-[11px] text-slate-400">Priority Ranked</span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {plots.map((plot) => {
@@ -123,11 +125,38 @@ export const OverviewDashboard: React.FC = () => {
                 </div>
                 <div className="text-right font-mono text-[11px]">
                   <div className="text-cyan-300">{plot.soil.moisturePct}% H₂O</div>
-                  <div className="text-emerald-300">NDVI {plot.ndvi.toFixed(2)}</div>
+                  <div className="text-emerald-300">
+                    {plot.harvestedKg > 0 ? `${plot.harvestedKg} kg picked` : `NDVI ${plot.ndvi.toFixed(2)}`}
+                  </div>
                 </div>
               </button>
             );
           })}
+        </div>
+      </GlassCard>
+
+      {/* Live Digital Twin Synchronization Log */}
+      <GlassCard className="p-3.5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <Radio className="h-3.5 w-3.5 text-emerald-400" />
+            Physical-to-Digital Sync Log
+          </h3>
+          <span className="font-mono text-[10px] text-emerald-400">LIVE FEEDBACK LOOP</span>
+        </div>
+        <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+          {operationalEvents.map((evt) => (
+            <div
+              key={evt.id}
+              className="flex items-start justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/55 px-2.5 py-1.5 text-xs"
+            >
+              <div>
+                <div className="font-medium text-slate-100">{evt.title}</div>
+                <div className="text-[11px] text-slate-400">{evt.detail}</div>
+              </div>
+              <span className="shrink-0 font-mono text-[10px] text-slate-500">{evt.timestamp}</span>
+            </div>
+          ))}
         </div>
       </GlassCard>
 

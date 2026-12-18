@@ -13,35 +13,27 @@ interface SinglePlotProps {
 const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const [hovered, setHovered] = useState(false);
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
+  const selectedPlantId = useEnvirobotStore((s) => s.selectedPlantId);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
+  const selectPlant = useEnvirobotStore((s) => s.selectPlant);
   const activeLayers = useEnvirobotStore((s) => s.activeLayers);
+  const allPlants = useEnvirobotStore((s) => s.plants);
+  const robots = useEnvirobotStore((s) => s.robots);
+
+  const plotPlants = useMemo(
+    () => allPlants.filter((pl) => pl.plotId === plot.id),
+    [allPlants, plot.id]
+  );
+
+  const targetedPlantIds = useMemo(
+    () => new Set(robots.map((r) => r.targetPlantId).filter(Boolean)),
+    [robots]
+  );
 
   const isSelected = selectedEntity?.type === 'plot' && selectedEntity.id === plot.id;
   const stageMeta = GROWTH_STAGE_META[plot.growthStage];
-
   const [width, depth] = plot.size;
 
-  // Deterministic grid of cotton plants inside each plot (4 rows x 6 plants = 24 plants/plot)
-  const plantPositions = useMemo(() => {
-    const rows = 4;
-    const cols = 6;
-    const list: { pos: [number, number, number]; rot: number; scale: number }[] = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const px = -width / 2 + 1.4 + (r * (width - 2.8)) / (rows - 1);
-        const pz = -depth / 2 + 1.4 + (c * (depth - 2.8)) / (cols - 1);
-        const seed = (r * 7 + c * 13 + plot.code.charCodeAt(1)) % 10;
-        list.push({
-          pos: [px + (seed - 5) * 0.03, 0.14, pz + ((seed % 3) - 1) * 0.05],
-          rot: seed * 0.62,
-          scale: 0.92 + (seed % 4) * 0.05,
-        });
-      }
-    }
-    return list;
-  }, [width, depth, plot.code]);
-
-  // Soil color based on soil type and optional moisture heatmap layer
   const soilColor = useMemo(() => {
     if (activeLayers.moistureHeatmap) {
       if (plot.soil.moisturePct >= 48) return '#0e7490';
@@ -56,6 +48,9 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const isIrrigating =
     plot.irrigationMode === 'active' ||
     (plot.irrigationMode === 'auto' && plot.soil.moisturePct < plot.targetMoisturePct - 2);
+
+  const showDroneOverlay =
+    activeLayers.maturityOverlay || activeLayers.vegetationNdvi || activeLayers.stressOverlay;
 
   return (
     <group
@@ -87,6 +82,41 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
           <meshStandardMaterial color="#1f1916" roughness={0.98} />
         </mesh>
       ))}
+
+      {/* Sub-zone Drone/CV Intelligence Overlay Tiles (Maturity / NDVI / Stress) */}
+      {showDroneOverlay &&
+        plotPlants.map((plant) => {
+          let overlayColor = '#10b981';
+          if (activeLayers.stressOverlay) {
+            overlayColor =
+              plant.anomaly === 'none'
+                ? '#064e3b'
+                : plant.anomaly === 'moisture_stress' || plant.anomaly === 'nitrogen_deficit'
+                  ? '#f59e0b'
+                  : '#f43f5e';
+          } else if (activeLayers.maturityOverlay) {
+            overlayColor =
+              plant.maturityPct >= 80
+                ? '#f8fafc'
+                : plant.maturityPct >= 55
+                  ? '#06b6d4'
+                  : '#22c55e';
+          } else if (activeLayers.vegetationNdvi) {
+            overlayColor =
+              plot.ndvi >= 0.75 ? '#10b981' : plot.ndvi >= 0.6 ? '#84cc16' : '#f59e0b';
+          }
+
+          return (
+            <mesh
+              key={`ov-${plant.id}`}
+              position={[plant.position[0], 0.168, plant.position[2]]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[1.95, 1.75]} />
+              <meshBasicMaterial color={overlayColor} transparent opacity={0.34} />
+            </mesh>
+          );
+        })}
 
       {/* Drip Irrigation Lateral Lines */}
       {activeLayers.irrigation &&
@@ -121,25 +151,21 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
         </lineSegments>
       )}
 
-      {/* Procedural Cotton Plants */}
-      {plantPositions.map((p, idx) => (
+      {/* Synchronized Plant-Level 3D Cotton Plants */}
+      {plotPlants.map((plant) => (
         <CottonPlant
-          key={idx}
-          stage={plot.growthStage}
-          position={p.pos}
-          rotationY={p.rot}
-          scaleJitter={p.scale}
+          key={plant.id}
+          plant={plant}
+          isSelected={selectedEntity?.type === 'plant' && selectedPlantId === plant.id}
+          isTargetedByRobot={targetedPlantIds.has(plant.id)}
+          showStressPin={activeLayers.stressOverlay || plot.status !== 'optimal'}
+          onSelect={() => selectPlant(plant.id)}
         />
       ))}
 
       {/* Floating 3D Telemetry Marker */}
       {activeLayers.hudMarkers && (
-        <Html
-          position={[0, 2.2, 0]}
-          center
-          distanceFactor={26}
-          zIndexRange={[10, 0]}
-        >
+        <Html position={[0, 2.2, 0]} center distanceFactor={26} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={(e) => {
@@ -152,10 +178,7 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
                 : 'border-slate-700/80 bg-slate-950/80 text-slate-200 hover:border-cyan-400/70'
             }`}
           >
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: stageMeta.color }}
-            />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: stageMeta.color }} />
             <span className="font-mono font-semibold">{plot.code}</span>
             <span className="text-slate-400">·</span>
             <span>{stageMeta.shortLabel}</span>

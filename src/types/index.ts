@@ -6,6 +6,9 @@ export type TwinLayerId =
   | 'irrigation'
   | 'moistureHeatmap'
   | 'growthStages'
+  | 'maturityOverlay'
+  | 'vegetationNdvi'
+  | 'stressOverlay'
   | 'droneScans'
   | 'robotPaths'
   | 'hudMarkers';
@@ -20,6 +23,7 @@ export type CameraPresetId =
 
 export type SelectableEntityType =
   | 'plot'
+  | 'plant'
   | 'robot'
   | 'drone'
   | 'weather_station'

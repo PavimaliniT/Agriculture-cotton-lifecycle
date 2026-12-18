@@ -4,15 +4,21 @@ import {
   ChargingStation,
   CollectionHub,
   CottonBatchLot,
+  CottonPlantRecord,
   CottonPlot,
+  DroneMissionReport,
   HarvestScheduleItem,
+  IoTHistorySample,
   IrrigationMode,
+  OperationalEvent,
+  SatelliteIndicator,
   SystemAlert,
   WeatherStation,
 } from '../types';
 
 export interface FarmSnapshotPayload {
   plots: CottonPlot[];
+  plants: CottonPlantRecord[];
   robots: AutonomousRobot[];
   drones: AutonomousDrone[];
   weatherStations: WeatherStation[];
@@ -21,15 +27,21 @@ export interface FarmSnapshotPayload {
   alerts: SystemAlert[];
   harvestSchedule: HarvestScheduleItem[];
   traceabilityLots: CottonBatchLot[];
+  satelliteIndicator: SatelliteIndicator;
+  droneReports: DroneMissionReport[];
+  iotHistory: IoTHistorySample[];
+  operationalEvents: OperationalEvent[];
 }
 
 /**
  * Clean API interface designed so the local simulation backend can be swapped
- * seamlessly for REST / WebSocket telemetry endpoints in Phase 2+.
+ * seamlessly for REST / WebSocket telemetry endpoints in future phases.
  */
 export interface IFarmApiService {
   fetchFarmSnapshot(): Promise<FarmSnapshotPayload>;
   setPlotIrrigationMode(plotId: string, mode: IrrigationMode): Promise<{ ok: boolean }>;
   dispatchRobotAction(robotId: string, action: 'deploy' | 'charge' | 'pause'): Promise<{ ok: boolean }>;
+  assignRobotToPlot(robotId: string, plotId: string): Promise<{ ok: boolean }>;
+  launchDroneMission(droneId: string, plotId: string): Promise<{ ok: boolean }>;
   dispatchDroneAction(droneId: string, action: 'launch' | 'dock'): Promise<{ ok: boolean }>;
 }
