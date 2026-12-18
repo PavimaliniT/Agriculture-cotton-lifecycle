@@ -138,6 +138,7 @@ export interface ProcessWalkthroughState {
   stageIndex: number; // 0..8
   isPlaying: boolean;
   isPaused: boolean;
+  speedMultiplier: number; // 0.5 = Slow, 1 = Standard
   stageProgressPct: number; // 0..100 within current stage
   subActionLabel: string;
   targetBollLabel: string;

@@ -1010,6 +1010,7 @@ export const INITIAL_PROCESS_WALKTHROUGH: ProcessWalkthroughState = {
   stageIndex: 0,
   isPlaying: false,
   isPaused: false,
+  speedMultiplier: 0.5,
   stageProgressPct: 0,
   subActionLabel: 'Stage 1 Ready · Mature Open Boll Highlighted on Plot A1',
   targetBollLabel: 'BOLL-A1-R1C3-#1',

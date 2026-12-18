@@ -19,7 +19,7 @@ const SimulationLoopBridge: React.FC = () => {
 
   useFrame((_, delta) => {
     accum.current += delta;
-    if (accum.current >= 0.085) {
+    if (accum.current >= 0.2) {
       tickSimulation(accum.current);
       accum.current = 0;
     }
@@ -40,7 +40,7 @@ export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = fals
     <div className="relative h-full w-full bg-[#cbe7f7]">
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         style={{ width: '100%', height: '100%' }}
         gl={{
           antialias: true,
@@ -70,7 +70,7 @@ export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = fals
           intensity={2.15}
           color="#fff9eb"
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={[1024, 1024]}
           shadow-bias={-0.0004}
           shadow-camera-near={5}
           shadow-camera-far={120}

@@ -8,6 +8,7 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  Tag,
   X,
   ZoomIn,
   ZoomOut,
@@ -485,6 +486,20 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               <span>{cameraAutoFollow ? 'Follow ON' : 'Follow OFF'}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => toggleLayer('hudMarkers')}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-md transition ${
+              activeLayers.hudMarkers
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-slate-200 bg-white/92 text-slate-800 hover:border-emerald-500'
+            }`}
+            title="Toggle 3D floating labels on or off"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            <span>Labels: {activeLayers.hudMarkers ? 'ON' : 'OFF'}</span>
+          </button>
 
           <div className="relative">
             <button

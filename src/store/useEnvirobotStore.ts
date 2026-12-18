@@ -130,6 +130,7 @@ interface EnvirobotState {
   prevProcessStep: () => void;
   restartProcess: () => void;
   setProcessStage: (stageIndex: number) => void;
+  setProcessSpeed: (speedMultiplier: number) => void;
 
   pushNotification: (title: string, detail?: string, tone?: 'success' | 'info') => void;
   dismissNotification: (id: string) => void;
@@ -161,7 +162,7 @@ const DEFAULT_LAYERS: Record<TwinLayerId, boolean> = {
   stressOverlay: false,
   moistureHeatmap: false,
   growthStages: true,
-  hudMarkers: true,
+  hudMarkers: false,
 };
 
 export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
@@ -703,6 +704,14 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         isPlaying: false,
         isPaused: false,
         subActionLabel: `Inspecting Stage ${stageIndex + 1}/9`,
+      },
+    })),
+
+  setProcessSpeed: (speedMultiplier) =>
+    set((s) => ({
+      processWalkthrough: {
+        ...s.processWalkthrough,
+        speedMultiplier,
       },
     })),
 

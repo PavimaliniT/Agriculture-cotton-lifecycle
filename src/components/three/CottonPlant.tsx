@@ -1,5 +1,4 @@
-import React, { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import React from 'react';
 import * as THREE from 'three';
 import { CottonPlantRecord } from '../../types';
 
@@ -129,20 +128,6 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
       residueStatus,
       anomaly,
     } = plant;
-    const swayRef = useRef<THREE.Group | null>(null);
-
-    const windPhase = useMemo(
-      () => position[0] * 0.45 + position[2] * 0.32 + rotationY,
-      [position, rotationY]
-    );
-
-    useFrame((state) => {
-      if (!swayRef.current) return;
-      const t = state.clock.elapsedTime * 1.45 + windPhase;
-      const amp = stage === 'seedling' ? 0.035 : 0.022;
-      swayRef.current.rotation.z = Math.sin(t) * amp;
-      swayRef.current.rotation.x = Math.cos(t * 0.8) * (amp * 0.65);
-    });
 
     const handleClick = (e: { stopPropagation: () => void }) => {
       e.stopPropagation();
@@ -235,7 +220,7 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
         <group position={position} rotation={[0, rotationY, 0]} scale={scaleJitter} onClick={handleClick}>
           {selectionRing}
           {anomalyBeacon}
-          <group ref={swayRef}>
+          <group>
             <mesh position={[0, 0.14, 0]} material={STEM_MAT_GREEN} castShadow>
               <cylinderGeometry args={[0.018, 0.028, 0.28, 6]} />
             </mesh>
@@ -255,7 +240,7 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
       <group position={position} rotation={[0, rotationY, 0]} scale={scaleJitter} onClick={handleClick}>
         {selectionRing}
         {anomalyBeacon}
-        <group ref={swayRef}>
+        <group>
           {/* Main Tapered Woody Stem */}
           <mesh position={[0, stemHeight / 2, 0]} material={stage === 'vegetative' ? STEM_MAT_GREEN : STEM_MAT_WOODY} castShadow>
             <cylinderGeometry args={[0.026, 0.056, stemHeight, 7]} />
@@ -357,7 +342,17 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
         </group>
       </group>
     );
-  }
+  },
+  (prev, next) =>
+    prev.plant.openBolls === next.plant.openBolls &&
+    prev.plant.unopenedBolls === next.plant.unopenedBolls &&
+    prev.plant.damagedBolls === next.plant.damagedBolls &&
+    prev.plant.driedBolls === next.plant.driedBolls &&
+    prev.plant.residueStatus === next.plant.residueStatus &&
+    prev.isSelected === next.isSelected &&
+    prev.isTargetedByRobot === next.isTargetedByRobot &&
+    prev.highlightTargetBoll === next.highlightTargetBoll &&
+    prev.showStressPin === next.showStressPin
 );
 
 CottonPlant.displayName = 'CottonPlant';

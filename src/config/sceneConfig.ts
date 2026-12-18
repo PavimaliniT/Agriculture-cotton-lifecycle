@@ -192,6 +192,9 @@ export interface ProcessStageMeta {
   name: string;
   shortName: string;
   explanation: string;
+  guideWhatHappens: string;
+  guideWhyItMatters: string;
+  guideLookIn3D: string;
   stationId?: 'hopper' | 'cleaner' | 'sorter' | 'gin' | 'separator' | 'baler' | 'warehouse';
 }
 
@@ -203,6 +206,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Detect',
     explanation:
       'AI vision highlights an individual mature open boll on the selected plant while marking green immature bolls to remain untouched.',
+    guideWhatHappens: 'Camera scans canopy and draws a detection target around open white lint vs. green unopened bolls.',
+    guideWhyItMatters: 'Prevents premature harvesting so immature bolls keep growing for a higher-grade second pass.',
+    guideLookIn3D: 'Plot A1 · Blue wireframe ring around the target white boll on the plant.',
   },
   {
     id: 'positioning',
@@ -211,6 +217,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Position',
     explanation:
       'The harvester rover approaches the selected target plant along the inter-row lane and aligns beside the canopy.',
+    guideWhatHappens: 'HARV-ALPHA-01 drives smoothly along the soil furrow and parks beside the target plant.',
+    guideWhyItMatters: 'Keeps rover wheels in the inter-row lane so neighboring cotton stems are never crushed.',
+    guideLookIn3D: 'Plot A1 · Watch HARV-ALPHA-01 roll forward and stop beside the selected plant.',
   },
   {
     id: 'picking',
@@ -219,6 +228,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Pick',
     explanation:
       'The robotic arm lowers toward the mature boll, grips the lint cleanly, and detaches it without disturbing immature bolls.',
+    guideWhatHappens: 'Arm lowers (0–35%) → gripper closes on white boll (35–70%) → boll detaches (70–100%).',
+    guideWhyItMatters: 'Gentle selective detachment yields cleaner fiber with fewer broken stems or leaves.',
+    guideLookIn3D: 'HARV-ALPHA-01 · Blue arm lowers to the plant and white boll appears in the gripper.',
   },
   {
     id: 'collection',
@@ -227,6 +239,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Collect',
     explanation:
       'The gripped cotton boll transfers into the onboard collection hopper, incrementing picked count and hopper weight.',
+    guideWhatHappens: 'Arm lifts up to the hopper rim, opens the gripper, and drops +4.2 kg into the bin.',
+    guideWhyItMatters: 'Tracks exact harvested weight by plot and robot for batch traceability.',
+    guideLookIn3D: 'HARV-ALPHA-01 · Arm rises and white cotton fill inside the rear hopper increases.',
     stationId: 'hopper',
   },
   {
@@ -236,6 +251,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Clean',
     explanation:
       'Raw seed-cotton enters the rotary cleaner drum where dry leaves, stems, and foreign debris are separated.',
+    guideWhatHappens: 'Perforated rotary drum shakes out dry leaves, sticks, and soil dust into the debris bin.',
+    guideWhyItMatters: 'Removing trash before sorting prevents contamination and reduces wear on the gin saws.',
+    guideLookIn3D: 'Processing Line · Station 02 (Cleaner rotating drum + brown debris bin).',
     stationId: 'cleaner',
   },
   {
@@ -245,6 +263,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Sort',
     explanation:
       'Camera-based inspection classifies cotton on the conveyor into accepted clean cotton, damaged cotton, and rejected debris.',
+    guideWhatHappens: 'Overhead optical scanner diverts discoloured/damaged lint while passing clean white cotton.',
+    guideWhyItMatters: 'Ensures only clean, uniform-grade cotton enters ginning for premium textile quality.',
+    guideLookIn3D: 'Processing Line · Station 03 (Blue optical gantry + amber reject bin).',
     stationId: 'sorter',
   },
   {
@@ -254,6 +275,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Gin',
     explanation:
       'Seed-cotton enters the saw-gin unit and pneumatic separator to detach pure white lint fibers from cottonseeds.',
+    guideWhatHappens: 'Saw-gin ribs pull lint away from seeds; cyclones send lint onward and seeds to the amber silo.',
+    guideWhyItMatters: 'Recovers ~57% valuable cottonseed alongside ~39% spinnable lint fiber.',
+    guideLookIn3D: 'Processing Line · Stations 04–05 (Green Gin Unit + Cyclone & Amber Seed Silo).',
     stationId: 'gin',
   },
   {
@@ -263,6 +287,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Bale',
     explanation:
       'Cleaned cotton lint is compressed inside the hydraulic baler into a dense, strapped bale assigned a batch ID.',
+    guideWhatHappens: 'Hydraulic press compacts ~52 kg lint blocks, straps them, and stamps a traceable batch code.',
+    guideWhyItMatters: 'Standardized bale density makes transport, grading, and storage efficient.',
+    guideLookIn3D: 'Processing Line · Station 06 (Animated hydraulic baler press & white bale).',
     stationId: 'baler',
   },
   {
@@ -272,6 +299,9 @@ export const BOLL_PROCESS_STAGES: ProcessStageMeta[] = [
     shortName: 'Store',
     explanation:
       'The completed bale transfers to the climate-monitored warehouse bay with verified quality grade and traceability status.',
+    guideWhatHappens: 'Completed bale enters Storage Warehouse Bay W-02 at ~21°C and ~46% RH.',
+    guideWhyItMatters: 'Controlled moisture (~7.6% MC) protects fiber strength and prevents microbial spoilage.',
+    guideLookIn3D: 'Processing Line · Station 07 (Storage Warehouse with green roof).',
     stationId: 'warehouse',
   },
 ];

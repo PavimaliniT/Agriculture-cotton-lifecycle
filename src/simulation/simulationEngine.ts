@@ -264,7 +264,7 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     };
   });
 
-  let nextPlants = plants.map((p) => ({ ...p }));
+  let nextPlants = plants;
   let nextCollectionHub: CollectionHub = {
     ...collectionHub,
     storageEnv: {
@@ -455,7 +455,7 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
                 pickedBolls: nextPlants[plantIndex].pickedBolls + 1,
                 lastScannedAt: clockLabel,
               };
-              nextPlants[plantIndex] = updatedPlant;
+              nextPlants = nextPlants.map((pl, idx) => (idx === plantIndex ? updatedPlant : pl));
 
               const pickedKg = 4.2;
               const nextPayload = Number(
@@ -704,11 +704,13 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     };
   }
 
-  // 9-Stage Guided Boll-to-Bale Process Walkthrough Animation
+  // 9-Stage Guided Boll-to-Bale Process Walkthrough Animation (Deliberate, Slow & Clear)
   let finalRobots = nextRobots;
   if (nextWalkthrough.isPlaying && !nextWalkthrough.isPaused) {
     const prevPct = nextWalkthrough.stageProgressPct;
-    const nextPct = clamp(prevPct + dtSec * 24, 0, 100);
+    const speed = nextWalkthrough.speedMultiplier || 0.5;
+    // At 0.5x Slow = 6%/sec (~16s per stage); at 1x = 12%/sec (~8.5s per stage)
+    const nextPct = clamp(prevPct + dtSec * 12 * speed, 0, 100);
     nextWalkthrough.stageProgressPct = Number(nextPct.toFixed(1));
 
     const demoRobot = finalRobots.find((r) => r.id === activeRobotId) ?? finalRobots[0];
