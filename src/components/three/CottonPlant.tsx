@@ -74,12 +74,10 @@ const BRANCH_CONFIG: { pos: [number, number, number]; rot: [number, number, numb
 
 const OpenCottonBoll: React.FC<{ position: [number, number, number] }> = ({ position }) => (
   <group position={position}>
-    {/* Dried 4-point brown bract/carpel cup */}
     <mesh position={[0, -0.045, 0]} geometry={CARPEL_GEO} material={BOLL_CARPEL_MAT} />
-    {/* 4-locule fluffy white cotton lint cluster */}
-    <mesh position={[0.032, 0.02, 0.02]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_MAT} castShadow />
-    <mesh position={[-0.032, 0.018, -0.02]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_WARM_MAT} castShadow />
-    <mesh position={[0.01, 0.025, -0.034]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_MAT} castShadow />
+    <mesh position={[0.032, 0.02, 0.02]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_MAT} />
+    <mesh position={[-0.032, 0.018, -0.02]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_WARM_MAT} />
+    <mesh position={[0.01, 0.025, -0.034]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_MAT} />
     <mesh position={[-0.015, 0.042, 0.024]} geometry={LINT_PUFF_GEO} material={COTTON_LINT_WARM_MAT} />
   </group>
 );
@@ -95,7 +93,6 @@ const CottonFlower: React.FC<{ position: [number, number, number]; pink?: boolea
         position={[Math.cos(ang) * 0.045, 0, Math.sin(ang) * 0.045]}
         rotation={[0.5, -ang, 0]}
         material={pink ? FLOWER_PINK_MAT : FLOWER_CREAM_MAT}
-        castShadow
       >
         <sphereGeometry args={[0.04, 6, 5]} />
       </mesh>
@@ -221,11 +218,11 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
           {selectionRing}
           {anomalyBeacon}
           <group>
-            <mesh position={[0, 0.14, 0]} material={STEM_MAT_GREEN} castShadow>
+            <mesh position={[0, 0.14, 0]} material={STEM_MAT_GREEN}>
               <cylinderGeometry args={[0.018, 0.028, 0.28, 6]} />
             </mesh>
-            <mesh position={[0.08, 0.25, 0]} rotation={[0, 0, -1.1]} scale={[1, 0.4, 0.7]} geometry={LEAF_GEO} material={LEAF_MAT_YOUNG} castShadow />
-            <mesh position={[-0.08, 0.25, 0]} rotation={[0, 0, 1.1]} scale={[1, 0.4, 0.7]} geometry={LEAF_GEO} material={LEAF_MAT_YOUNG} castShadow />
+            <mesh position={[0.08, 0.25, 0]} rotation={[0, 0, -1.1]} scale={[1, 0.4, 0.7]} geometry={LEAF_GEO} material={LEAF_MAT_YOUNG} />
+            <mesh position={[-0.08, 0.25, 0]} rotation={[0, 0, 1.1]} scale={[1, 0.4, 0.7]} geometry={LEAF_GEO} material={LEAF_MAT_YOUNG} />
             <mesh position={[0, 0.28, 0.06]} rotation={[0.9, 0, 0]} scale={[0.8, 0.35, 0.6]} geometry={LEAF_GEO} material={LEAF_MAT_LUSH} />
           </group>
         </group>
@@ -242,14 +239,14 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
         {anomalyBeacon}
         <group>
           {/* Main Tapered Woody Stem */}
-          <mesh position={[0, stemHeight / 2, 0]} material={stage === 'vegetative' ? STEM_MAT_GREEN : STEM_MAT_WOODY} castShadow>
+          <mesh position={[0, stemHeight / 2, 0]} material={stage === 'vegetative' ? STEM_MAT_GREEN : STEM_MAT_WOODY}>
             <cylinderGeometry args={[0.026, 0.056, stemHeight, 7]} />
           </mesh>
 
           {/* Lateral Fruiting Branches & Lobed Cotton Leaves */}
           {BRANCH_CONFIG.slice(0, branchCount).map((br, bIdx) => (
             <group key={bIdx}>
-              <mesh position={br.pos} rotation={br.rot} material={STEM_MAT_WOODY} castShadow>
+              <mesh position={br.pos} rotation={br.rot} material={STEM_MAT_WOODY}>
                 <cylinderGeometry args={[0.012, 0.02, br.len, 5]} />
               </mesh>
               <mesh
@@ -258,22 +255,21 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                 scale={[1.1, 0.22, 1.0]}
                 geometry={LEAF_GEO}
                 material={leafMat}
-                castShadow
               />
             </group>
           ))}
 
           {/* Upper Crown Leaves */}
-          <mesh position={[0.14, stemHeight * 0.88, -0.1]} rotation={[-0.4, 0.5, -0.6]} scale={[1.05, 0.2, 0.95]} geometry={LEAF_GEO} material={leafMat} castShadow />
-          <mesh position={[-0.14, stemHeight * 0.9, 0.1]} rotation={[0.4, -0.5, 0.6]} scale={[1.05, 0.2, 0.95]} geometry={LEAF_GEO} material={leafMat} castShadow />
-          <mesh position={[0, stemHeight * 0.72, 0]} material={leafMat} castShadow>
+          <mesh position={[0.14, stemHeight * 0.88, -0.1]} rotation={[-0.4, 0.5, -0.6]} scale={[1.05, 0.2, 0.95]} geometry={LEAF_GEO} material={leafMat} />
+          <mesh position={[-0.14, stemHeight * 0.9, 0.1]} rotation={[0.4, -0.5, 0.6]} scale={[1.05, 0.2, 0.95]} geometry={LEAF_GEO} material={leafMat} />
+          <mesh position={[0, stemHeight * 0.72, 0]} material={leafMat}>
             <dodecahedronGeometry args={[stage === 'vegetative' ? 0.2 : 0.25, 0]} />
           </mesh>
 
           {/* Squaring Floral Bracts */}
           {stage === 'squaring' &&
             UNOPENED_BOLL_SLOTS.slice(0, unopenedBolls).map(([bx, by, bz], idx) => (
-              <mesh key={idx} position={[bx, by, bz]} material={SQUARE_BUD_MAT} castShadow>
+              <mesh key={idx} position={[bx, by, bz]} material={SQUARE_BUD_MAT}>
                 <coneGeometry args={[0.055, 0.12, 5]} />
               </mesh>
             ))}
@@ -291,7 +287,6 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                   scale={[1, 1.25, 1]}
                   geometry={UNOPENED_GEO}
                   material={UNOPENED_BOLL_MAT}
-                  castShadow
                 />
               ))}
             </>
@@ -318,7 +313,6 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                   scale={[1, 1.25, 1]}
                   geometry={UNOPENED_GEO}
                   material={UNOPENED_BOLL_MAT}
-                  castShadow
                 />
               ))}
               {damagedBolls > 0 && (
@@ -326,7 +320,6 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                   position={[-0.16, 0.58, -0.14]}
                   geometry={UNOPENED_GEO}
                   material={DAMAGED_BOLL_MAT}
-                  castShadow
                 />
               )}
               {driedBolls > 0 && (
@@ -334,7 +327,6 @@ export const CottonPlant: React.FC<CottonPlantProps> = React.memo(
                   position={[0.15, 0.52, 0.14]}
                   geometry={CARPEL_GEO}
                   material={DRIED_BOLL_MAT}
-                  castShadow
                 />
               )}
             </>

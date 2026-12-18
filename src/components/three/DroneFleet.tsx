@@ -132,10 +132,10 @@ const DroneActor: React.FC<DroneActorProps> = ({
               e.stopPropagation();
               onSelect();
             }}
-            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md whitespace-nowrap ${
               isSelected
                 ? 'border-emerald-700 bg-emerald-700 text-white'
-                : 'border-sky-200 bg-white/92 text-sky-900'
+                : 'border-sky-200 bg-white/95 text-sky-900'
             }`}
           >
             🛸 {drone.callsign} · {drone.state === 'docked' ? 'DOCKED' : `${drone.missionProgressPct}%`}

@@ -221,10 +221,10 @@ const RobotActor: React.FC<RobotActorProps> = ({
                 e.stopPropagation();
                 onSelect();
               }}
-              className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md whitespace-nowrap ${
                 isSelected
                   ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-slate-200 bg-white/92 text-slate-800'
+                  : 'border-slate-200 bg-white/95 text-slate-800'
               }`}
             >
               🤖 {robot.callsign} · {robot.state.replace(/_/g, ' ')} · {Math.round(robot.batteryPct)}%

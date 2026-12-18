@@ -71,7 +71,7 @@ export const IoTSensors3D: React.FC = () => {
               </mesh>
             )}
 
-            {showLabels && (
+            {showLabels && isSelected && (
               <Html position={[0, 1.25, 0]} center zIndexRange={[10, 0]}>
                 <button
                   type="button"
@@ -79,13 +79,7 @@ export const IoTSensors3D: React.FC = () => {
                     e.stopPropagation();
                     selectEntity({ type: 'iot_sensor', id: sensor.id });
                   }}
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold shadow-sm backdrop-blur-md whitespace-nowrap transition ${
-                    isSelected
-                      ? 'border-emerald-700 bg-emerald-700 text-white'
-                      : sensor.status === 'warning'
-                        ? 'border-amber-400 bg-amber-50/95 text-amber-900'
-                        : 'border-slate-300 bg-white/90 text-slate-800 hover:border-emerald-600'
-                  }`}
+                  className="rounded-full border border-emerald-700 bg-emerald-700 px-2 py-0.5 font-mono text-[9px] font-semibold text-white shadow-sm whitespace-nowrap"
                 >
                   {sensor.code} · {sensor.primaryReading}
                 </button>

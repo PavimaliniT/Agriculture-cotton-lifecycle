@@ -116,10 +116,10 @@ export const FarmInfrastructure: React.FC = () => {
                 e.stopPropagation();
                 selectEntity({ type: 'charging_station', id: chargingStation.id });
               }}
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md whitespace-nowrap ${
                 isChargingSelected
                   ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-slate-200 bg-white/92 text-slate-800'
+                  : 'border-slate-200 bg-white/95 text-slate-800'
               }`}
             >
               ⚡ Solar Dock · {chargingStation.solarOutputKw} kW
@@ -185,10 +185,10 @@ export const FarmInfrastructure: React.FC = () => {
                 e.stopPropagation();
                 selectEntity({ type: 'irrigation_system', id: 'irr-main' });
               }}
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md whitespace-nowrap ${
                 isIrrSelected
                   ? 'border-sky-700 bg-sky-700 text-white'
-                  : 'border-sky-200 bg-white/92 text-sky-900'
+                  : 'border-sky-200 bg-white/95 text-sky-900'
               }`}
             >
               💧 Irrigation Pump &amp; Reservoir
@@ -238,7 +238,7 @@ export const FarmInfrastructure: React.FC = () => {
         </mesh>
         {showMarkers && (
           <Html position={[0, 2.4, 0]} center zIndexRange={[10, 0]}>
-            <div className="rounded-full border border-emerald-200 bg-white/92 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900 shadow-md backdrop-blur-md whitespace-nowrap">
+            <div className="rounded-full border border-emerald-200 bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900 shadow-md whitespace-nowrap">
               🛸 Drone Launch Port
             </div>
           </Html>
@@ -339,10 +339,10 @@ export const FarmInfrastructure: React.FC = () => {
                 e.stopPropagation();
                 selectEntity({ type: 'collection_hub', id: collectionHub.id });
               }}
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md whitespace-nowrap ${
                 isHubSelected
                   ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-slate-200 bg-white/92 text-slate-800'
+                  : 'border-slate-200 bg-white/95 text-slate-800'
               }`}
             >
               📦 Collection Hub · {collectionHub.currentLoadKg.toLocaleString()} kg
@@ -421,10 +421,10 @@ export const FarmInfrastructure: React.FC = () => {
                     e.stopPropagation();
                     selectEntity({ type: 'weather_station', id: ws.id });
                   }}
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold shadow-md whitespace-nowrap ${
                     isWsSelected
                       ? 'border-emerald-700 bg-emerald-700 text-white'
-                      : 'border-sky-200 bg-white/92 text-sky-900'
+                      : 'border-sky-200 bg-white/95 text-sky-900'
                   }`}
                 >
                   🌡 {ws.airTempC}°C · {ws.humidityPct}%

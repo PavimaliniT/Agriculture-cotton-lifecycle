@@ -225,7 +225,7 @@ export const ProcessingFacility3D: React.FC = () => {
               </group>
             )}
 
-            {showMarkers && (
+            {showMarkers && (isSelected || isWalkthroughActive || station.id === 'sorter') && (
               <Html position={[0, 2.85, 0]} center zIndexRange={[10, 0]}>
                 <button
                   type="button"
@@ -233,8 +233,8 @@ export const ProcessingFacility3D: React.FC = () => {
                     e.stopPropagation();
                     selectEntity({ type: 'processing_station', id: station.id });
                   }}
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold shadow-sm backdrop-blur-md whitespace-nowrap ${
-                    isSelected
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold shadow-sm whitespace-nowrap ${
+                    isSelected || isWalkthroughActive
                       ? 'border-emerald-700 bg-emerald-700 text-white'
                       : 'border-slate-200 bg-white/95 text-slate-800'
                   }`}
@@ -300,7 +300,7 @@ export const ProcessingFacility3D: React.FC = () => {
                 e.stopPropagation();
                 selectEntity({ type: 'compost_unit', id: 'compost-01' });
               }}
-              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md whitespace-nowrap ${
                 isCompostSelected
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-amber-200 bg-white/95 text-slate-800'

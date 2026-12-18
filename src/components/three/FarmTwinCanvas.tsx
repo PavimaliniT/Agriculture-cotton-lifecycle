@@ -40,7 +40,7 @@ export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = fals
     <div className="relative h-full w-full bg-[#cbe7f7]">
       <Canvas
         shadows
-        dpr={[1, 1.5]}
+        dpr={[1, 1.25]}
         style={{ width: '100%', height: '100%' }}
         gl={{
           antialias: true,

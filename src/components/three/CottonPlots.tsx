@@ -177,10 +177,10 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
               e.stopPropagation();
               selectEntity({ type: 'plot', id: plot.id });
             }}
-            className={`group flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium shadow-md backdrop-blur-md transition-all whitespace-nowrap ${
+            className={`group flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium shadow-md transition-all whitespace-nowrap ${
               isSelected
                 ? 'border-emerald-700 bg-emerald-700 text-white'
-                : 'border-slate-200 bg-white/92 text-slate-800 hover:border-emerald-600'
+                : 'border-slate-200 bg-white/95 text-slate-800 hover:border-emerald-600'
             }`}
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: stageMeta.color }} />
