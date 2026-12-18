@@ -125,7 +125,7 @@ const DroneActor: React.FC<DroneActorProps> = ({
       )}
 
       {showMarkers && (
-        <Html position={[0, 0.9, 0]} center distanceFactor={28}>
+        <Html position={[0, 0.9, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={(e) => {

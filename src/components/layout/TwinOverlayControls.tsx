@@ -286,7 +286,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   return (
     <>
       {/* Top Floating Camera Presets, Zoom & Layers Bar */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/92 p-1 shadow-md backdrop-blur-md">
           <span className="flex items-center gap-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <Camera className="h-3 w-3 text-emerald-700" />
@@ -395,11 +395,11 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       {/* Bottom Selected Entity Inspector & Farm Minimap */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end justify-between gap-2">
         {selectedEntity ? (
-          <div className="pointer-events-auto w-80 rounded-xl border border-emerald-200 bg-white/94 p-3 shadow-xl backdrop-blur-md">
+          <div className="pointer-events-auto w-72 sm:w-80 rounded-xl border border-emerald-200 bg-white/94 p-3 shadow-xl backdrop-blur-md">
             {renderSelectedInspector()}
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-md backdrop-blur-md">
+          <div className="hidden sm:block rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-md backdrop-blur-md">
             Click any plot, cotton plant, IoT sensor, rover, or drone in 3D to inspect
           </div>
         )}
@@ -408,7 +408,9 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
           <div className="hidden rounded-xl border border-slate-200 bg-white/90 px-2.5 py-1 font-mono text-[10px] text-slate-600 shadow-md backdrop-blur-md xl:block">
             Orbit: Left-Drag · Pan: Right-Drag · Zoom: Scroll
           </div>
-          <FarmMinimap />
+          <div className="hidden sm:block">
+            <FarmMinimap />
+          </div>
         </div>
       </div>
     </>

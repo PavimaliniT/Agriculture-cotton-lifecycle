@@ -206,7 +206,7 @@ const RobotActor: React.FC<RobotActorProps> = ({
         )}
 
         {showMarkers && (
-          <Html position={[0, 1.65, 0]} center distanceFactor={24}>
+          <Html position={[0, 1.65, 0]} center distanceFactor={24} zIndexRange={[10, 0]}>
             <button
               type="button"
               onClick={(e) => {
