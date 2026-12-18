@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { Suspense, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { CAMERA_PRESETS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
@@ -15,7 +15,6 @@ const SimulationLoopBridge: React.FC = () => {
 
   useFrame((_, delta) => {
     accum.current += delta;
-    // Throttle React state store updates to ~12 Hz for smooth performance & crisp HUD readouts
     if (accum.current >= 0.085) {
       tickSimulation(accum.current);
       accum.current = 0;
@@ -25,7 +24,11 @@ const SimulationLoopBridge: React.FC = () => {
   return null;
 };
 
-export const FarmTwinCanvas: React.FC = () => {
+interface FarmTwinCanvasProps {
+  autoOrbit?: boolean;
+}
+
+export const FarmTwinCanvas: React.FC<FarmTwinCanvasProps> = ({ autoOrbit = false }) => {
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const initialPos = CAMERA_PRESETS.overview.position;
 
@@ -38,10 +41,10 @@ export const FarmTwinCanvas: React.FC = () => {
         onPointerMissed={() => selectEntity(null, false)}
       >
         <color attach="background" args={['#050b12']} />
-        <fog attach="fog" args={['#050b12', 48, 125]} />
+        <fog attach="fog" args={['#050b12', 48, 128]} />
 
         {/* Atmospheric Lighting */}
-        <hemisphereLight args={['#a5f3fc', '#0f172a', 0.65]} />
+        <hemisphereLight args={['#a5f3fc', '#0f172a', 0.68]} />
         <directionalLight
           position={[28, 36, 22]}
           intensity={1.75}
@@ -57,13 +60,15 @@ export const FarmTwinCanvas: React.FC = () => {
         />
         <directionalLight position={[-24, 18, -20]} intensity={0.45} color="#38bdf8" />
 
-        <SimulationLoopBridge />
-        <CameraRig />
-        <TerrainAndRoads />
-        <CottonPlots />
-        <FarmInfrastructure />
-        <AutonomousRobots />
-        <DroneFleet />
+        <Suspense fallback={null}>
+          <SimulationLoopBridge />
+          <CameraRig autoOrbit={autoOrbit} />
+          <TerrainAndRoads />
+          <CottonPlots />
+          <FarmInfrastructure />
+          <AutonomousRobots />
+          <DroneFleet />
+        </Suspense>
       </Canvas>
     </div>
   );

@@ -7,6 +7,7 @@ import { CottonTraceability } from './modules/CottonTraceability';
 import { CropIntelligence } from './modules/CropIntelligence';
 import { DigitalTwinExplorer } from './modules/DigitalTwinExplorer';
 import { DroneMonitoring } from './modules/DroneMonitoring';
+import { ExpoPresentationMode } from './modules/ExpoPresentationMode';
 import { HarvestManagement } from './modules/HarvestManagement';
 import { IoTMonitoring } from './modules/IoTMonitoring';
 import { OverviewDashboard } from './modules/OverviewDashboard';
@@ -34,6 +35,7 @@ export const App: React.FC = () => {
           <Route path="/analytics" element={<AnalyticsSimulation />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+        <Route path="/expo" element={<ExpoPresentationMode />} />
       </Routes>
     </BrowserRouter>
   );

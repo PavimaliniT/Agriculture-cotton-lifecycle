@@ -2,6 +2,8 @@ import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 import { FarmTwinCanvas } from '../three/FarmTwinCanvas';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { NotificationToast } from '../ui/NotificationToast';
 import { SideNav } from './SideNav';
 import { TopBar } from './TopBar';
 import { TwinOverlayControls } from './TwinOverlayControls';
@@ -29,7 +31,9 @@ export const CommandLayout: React.FC = () => {
                 : 'h-[42vh] w-full shrink-0 border-b border-slate-800/90 lg:h-full lg:w-[54%] lg:border-b-0 lg:border-r'
             }`}
           >
-            <FarmTwinCanvas />
+            <ErrorBoundary fallbackTitle="3D Digital Twin Recovery">
+              <FarmTwinCanvas />
+            </ErrorBoundary>
             <TwinOverlayControls isFullTwinRoute={isFullTwinRoute} />
           </section>
 
@@ -43,12 +47,15 @@ export const CommandLayout: React.FC = () => {
               }
             >
               <div className={isFullTwinRoute ? 'pointer-events-auto h-full overflow-y-auto' : ''}>
-                <Outlet />
+                <ErrorBoundary fallbackTitle="Module Panel Error">
+                  <Outlet />
+                </ErrorBoundary>
               </div>
             </section>
           )}
         </main>
       </div>
+      <NotificationToast />
     </div>
   );
 };

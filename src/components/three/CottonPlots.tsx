@@ -19,6 +19,11 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const activeLayers = useEnvirobotStore((s) => s.activeLayers);
   const allPlants = useEnvirobotStore((s) => s.plants);
   const robots = useEnvirobotStore((s) => s.robots);
+  const harvestSchedule = useEnvirobotStore((s) => s.harvestSchedule);
+
+  const isHarvestingPlot = harvestSchedule.some(
+    (h) => h.plotId === plot.id && h.status === 'in_progress'
+  );
 
   const plotPlants = useMemo(
     () => allPlants.filter((pl) => pl.plotId === plot.id),
@@ -183,6 +188,11 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
             <span className="text-slate-400">·</span>
             <span>{stageMeta.shortLabel}</span>
             <span className="font-mono text-cyan-300">{plot.soil.moisturePct}%</span>
+            {isHarvestingPlot && (
+              <span className="rounded bg-emerald-500/30 px-1 font-mono text-[9px] text-emerald-200">
+                PICKING
+              </span>
+            )}
           </button>
         </Html>
       )}

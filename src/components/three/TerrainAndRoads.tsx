@@ -2,6 +2,8 @@ import React from 'react';
 import { SCENE_WORLD_BOUNDS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 
+const WINDBREAK_X = [-32, -25, -18, -11, -4, 4, 11, 18, 25, 32];
+
 export const TerrainAndRoads: React.FC = () => {
   const showIrrigation = useEnvirobotStore((s) => s.activeLayers.irrigation);
 
@@ -27,11 +29,32 @@ export const TerrainAndRoads: React.FC = () => {
         <planeGeometry args={[56, 3.6]} />
         <meshStandardMaterial color="#1e293b" roughness={0.85} />
       </mesh>
-      {/* Center guide strip */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <planeGeometry args={[54, 0.14]} />
         <meshStandardMaterial color="#10b981" emissive="#10b981" emissiveIntensity={0.45} />
       </mesh>
+
+      {/* Autonomous Roadway Solar Guide Bollards */}
+      {[-20, -10, 0, 10, 20].map((x) => (
+        <React.Fragment key={`bollard-${x}`}>
+          <mesh position={[x, 0.18, -1.85]}>
+            <cylinderGeometry args={[0.06, 0.08, 0.36, 8]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          <mesh position={[x, 0.38, -1.85]}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+            <meshBasicMaterial color="#10b981" />
+          </mesh>
+          <mesh position={[x, 0.18, 1.85]}>
+            <cylinderGeometry args={[0.06, 0.08, 0.36, 8]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          <mesh position={[x, 0.38, 1.85]}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+            <meshBasicMaterial color="#10b981" />
+          </mesh>
+        </React.Fragment>
+      ))}
 
       {/* North-South Service Corridors */}
       {[-17, -5.5, 5.5, 17].map((x) => (
@@ -41,8 +64,8 @@ export const TerrainAndRoads: React.FC = () => {
         </mesh>
       ))}
 
-      {/* Perimeter Fence Posts */}
-      {[-34, -22, -11, 0, 11, 22, 34].map((x) => (
+      {/* Perimeter Fence Posts & Ecological Windbreak Trees */}
+      {WINDBREAK_X.map((x, idx) => (
         <React.Fragment key={`fence-${x}`}>
           <mesh position={[x, 0.45, -24]} castShadow>
             <boxGeometry args={[0.16, 0.9, 0.16]} />
@@ -52,6 +75,30 @@ export const TerrainAndRoads: React.FC = () => {
             <boxGeometry args={[0.16, 0.9, 0.16]} />
             <meshStandardMaterial color="#334155" metalness={0.5} roughness={0.5} />
           </mesh>
+          {idx % 2 === 0 && (
+            <>
+              <group position={[x, 0, -25.8]}>
+                <mesh position={[0, 0.7, 0]} castShadow>
+                  <cylinderGeometry args={[0.12, 0.18, 1.4, 6]} />
+                  <meshStandardMaterial color="#4a3728" roughness={0.9} />
+                </mesh>
+                <mesh position={[0, 2.0, 0]} castShadow>
+                  <coneGeometry args={[0.95, 2.2, 7]} />
+                  <meshStandardMaterial color="#14532d" roughness={0.85} />
+                </mesh>
+              </group>
+              <group position={[x, 0, 25.8]}>
+                <mesh position={[0, 0.7, 0]} castShadow>
+                  <cylinderGeometry args={[0.12, 0.18, 1.4, 6]} />
+                  <meshStandardMaterial color="#4a3728" roughness={0.9} />
+                </mesh>
+                <mesh position={[0, 2.0, 0]} castShadow>
+                  <coneGeometry args={[0.95, 2.2, 7]} />
+                  <meshStandardMaterial color="#166534" roughness={0.85} />
+                </mesh>
+              </group>
+            </>
+          )}
         </React.Fragment>
       ))}
 

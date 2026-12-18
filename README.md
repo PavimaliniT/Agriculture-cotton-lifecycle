@@ -1,21 +1,20 @@
-# Agri-Cotton Envirobot — Phase 1 Foundation
+# Agri-Cotton Envirobot — Interactive 3D Digital Twin
 
-Interactive 3D Digital Twin & Autonomous Cotton Lifecycle Intelligence Command Centre.
+Autonomous Cotton Agriculture & Lifecycle Intelligence Platform featuring a real-time Three.js / React Three Fiber 3D Digital Twin, simulated computer-vision boll detection, inter-row selective cotton-picking robotics, UAV/satellite mapping, IoT microclimate monitoring, plot-to-bale traceability, and a full-screen guided Expo Presentation Mode.
 
-## Tech Stack
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, React Router, Lucide Icons
-- **3D Digital Twin**: Three.js, `@react-three/fiber`, `@react-three/drei`
-- **State & Simulation**: Zustand store + deterministic cotton farm simulation engine (`src/simulation/`)
-- **Service Abstraction**: Typed `IFarmApiService` interface (`src/services/`) ready for REST/WebSocket telemetry
+> **Simulation Transparency:** All IoT sensor streams, computer-vision boll classifications, yield forecasts, and satellite indicators are deterministic software simulations built for demonstration and prototyping—not live physical hardware or externally validated ML inference.
 
-## Architecture
-- `src/config/` — Navigation registry, 3D scene constants, camera presets, phenology visuals, thresholds
-- `src/types/` — Domain contracts for plots, soil zones, rovers, drones, IoT weather masts, harvest & traceability
-- `src/simulation/` — Centralized cotton dataset, 12 Hz simulation tick engine, and what-if yield/water analytics model
-- `src/services/` — API integration interfaces and simulation-backed service adapter
-- `src/store/` — Global Zustand store syncing 3D viewport camera focus, layer toggles, and live telemetry
-- `src/components/three/` — Interactive 3D cotton estate (6 plots across all 5 cotton growth stages, drip lines, rovers, drones, weather stations, solar charging bay, reservoir, collection hub)
-- `src/modules/` — All 9 command modules: Overview, 3D Digital Twin, Crop Intelligence, Autonomous Robots, Drone Monitoring, IoT & Environment, Harvest Management, Collection & Traceability, Analytics & Simulation
+## Key Modules
+- **Overview Dashboard (`/`)** — Executive KPIs, priority plot matrix, alerts, and live physical-to-digital synchronization log.
+- **3D Farm Digital Twin (`/digital-twin`)** — Full-stage interactive 3D cotton estate with layer overlays (`Irrigation`, `Soil Moisture`, `Crop Maturity`, `NDVI Vegetation`, `Stress & Anomaly`, `Drone Scan Cones`, `Rover Corridors`).
+- **AI Crop Intelligence (`/crops`)** — Plant-level CV bounding-box simulation distinguishing mature open bolls from retained immature bolls, disease/stress flags, and revisit schedules.
+- **Autonomous Robots (`/robots`)** — Inter-row rover navigation, selective boll picking, machine health telemetry, solar charging bay, and task dispatcher.
+- **Drone & Satellite Intelligence (`/drones`)** — Interactive UAV scan missions with 4×6 micro-zone mapping plus clearly separated 10m regional Sentinel-2 satellite context.
+- **IoT & Environment (`/iot`)** — Weather masts, trend sparklines, automated drip recommendations, subsurface NPK/moisture probes, and hub storage climate monitoring.
+- **Harvest Management (`/harvest`)** — 11-stage end-to-end harvest lifecycle tracker (`Field Observation` → `Storage Monitoring`), immature boll retention, and JSON operational report export.
+- **Collection & Traceability (`/traceability`)** — Plot-to-bale digital passport, optical fiber grading specs, chain of custody, and quality report export.
+- **Analytics & Simulation (`/analytics`)** — Multi-plot charts, explainable AI recommendations with confidence scores, and interactive what-if strategy controls.
+- **Expo Presentation Mode (`/expo`)** — Full-screen, 6-chapter auto-guided 3D lifecycle showcase with technology spotlight cards and auto-orbit.
 
 ## Running Locally
 ```bash
@@ -23,7 +22,7 @@ npm install
 npm run dev
 ```
 
-## Build Verification
+## Verification
 ```bash
 npm run typecheck
 npm run build

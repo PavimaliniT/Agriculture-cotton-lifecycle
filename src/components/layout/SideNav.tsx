@@ -5,6 +5,7 @@ import {
   Box,
   LayoutDashboard,
   PackageCheck,
+  Presentation,
   QrCode,
   Radar,
   SlidersHorizontal,
@@ -23,6 +24,7 @@ const ICON_MAP: Record<NavModuleConfig['iconName'], React.ReactNode> = {
   PackageCheck: <PackageCheck className="h-4 w-4" />,
   QrCode: <QrCode className="h-4 w-4" />,
   SlidersHorizontal: <SlidersHorizontal className="h-4 w-4" />,
+  Presentation: <Presentation className="h-4 w-4" />,
 };
 
 export const SideNav: React.FC = () => {
@@ -84,7 +86,7 @@ export const SideNav: React.FC = () => {
           </span>
         </div>
         <div className="mt-1 font-mono text-[10px] text-slate-500">
-          Phase 1 Foundation · Sector 7G
+          Simulated Hardware &amp; AI · Expo Build
         </div>
       </div>
     </aside>

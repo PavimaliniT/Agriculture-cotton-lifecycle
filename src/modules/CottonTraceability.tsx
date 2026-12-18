@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Eye, QrCode } from 'lucide-react';
+import { CheckCircle2, Download, Eye, QrCode } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
 import { GlassCard } from '../components/ui/GlassCard';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -13,6 +13,17 @@ export const CottonTraceability: React.FC = () => {
 
   const activeLot = lots.find((l) => l.lotId === selectedLotId) ?? lots[0];
 
+  const handleExportLot = () => {
+    if (!activeLot) return;
+    const blob = new Blob([JSON.stringify(activeLot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeLot.lotId.toLowerCase()}-passport.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-4">
       <SectionHeader
@@ -20,13 +31,22 @@ export const CottonTraceability: React.FC = () => {
         subtitle="Plot-to-bale digital passport, fiber optical grading & chain of custody"
         icon={<QrCode className="h-4 w-4" />}
         actions={
-          <button
-            type="button"
-            onClick={() => selectEntity({ type: 'collection_hub', id: collectionHub.id })}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] text-slate-200 hover:border-emerald-400"
-          >
-            <Eye className="h-3.5 w-3.5 text-emerald-400" /> Focus Collection Hub
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleExportLot}
+              className="flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 hover:bg-emerald-500/25"
+            >
+              <Download className="h-3.5 w-3.5" /> Quality Report
+            </button>
+            <button
+              type="button"
+              onClick={() => selectEntity({ type: 'collection_hub', id: collectionHub.id })}
+              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] text-slate-200 hover:border-emerald-400"
+            >
+              <Eye className="h-3.5 w-3.5 text-emerald-400" /> Focus Hub
+            </button>
+          </div>
         }
       />
 

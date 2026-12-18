@@ -6,7 +6,11 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { CAMERA_PRESETS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 
-export const CameraRig: React.FC = () => {
+interface CameraRigProps {
+  autoOrbit?: boolean;
+}
+
+export const CameraRig: React.FC<CameraRigProps> = ({ autoOrbit = false }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera } = useThree();
   const cameraFocusRequest = useEnvirobotStore((s) => s.cameraFocusRequest);
@@ -23,18 +27,22 @@ export const CameraRig: React.FC = () => {
   }, [cameraFocusRequest]);
 
   useFrame((_, delta) => {
-    if (!isAnimating.current || !controlsRef.current) return;
+    if (!controlsRef.current) return;
 
-    const lerpAlpha = Math.min(1, delta * 4.5);
-    camera.position.lerp(desiredPos.current, lerpAlpha);
-    controlsRef.current.target.lerp(desiredTarget.current, lerpAlpha);
-    controlsRef.current.update();
+    if (isAnimating.current) {
+      const lerpAlpha = Math.min(1, delta * 4.5);
+      camera.position.lerp(desiredPos.current, lerpAlpha);
+      controlsRef.current.target.lerp(desiredTarget.current, lerpAlpha);
+      controlsRef.current.update();
 
-    if (
-      camera.position.distanceTo(desiredPos.current) < 0.15 &&
-      controlsRef.current.target.distanceTo(desiredTarget.current) < 0.15
-    ) {
-      isAnimating.current = false;
+      if (
+        camera.position.distanceTo(desiredPos.current) < 0.15 &&
+        controlsRef.current.target.distanceTo(desiredTarget.current) < 0.15
+      ) {
+        isAnimating.current = false;
+      }
+    } else if (autoOrbit) {
+      controlsRef.current.update();
     }
   });
 
@@ -44,8 +52,10 @@ export const CameraRig: React.FC = () => {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      minDistance={7}
-      maxDistance={72}
+      autoRotate={autoOrbit}
+      autoRotateSpeed={0.65}
+      minDistance={6}
+      maxDistance={75}
       minPolarAngle={0.2}
       maxPolarAngle={Math.PI / 2.15}
       onStart={() => {

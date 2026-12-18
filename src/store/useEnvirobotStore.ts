@@ -47,6 +47,13 @@ export interface CameraFocusRequest {
   nonce: number;
 }
 
+export interface SystemToast {
+  id: string;
+  title: string;
+  detail?: string;
+  tone: 'success' | 'info';
+}
+
 interface EnvirobotState {
   initialized: boolean;
   elapsedSec: number;
@@ -72,6 +79,7 @@ interface EnvirobotState {
   selectedEntity: SelectedEntity | null;
   selectedPlantId: string | null;
   twinStageExpanded: boolean;
+  notifications: SystemToast[];
 
   initializeFromService: () => Promise<void>;
   tickSimulation: (dtSec: number) => void;
@@ -80,7 +88,10 @@ interface EnvirobotState {
   setCameraPreset: (presetId: CameraPresetId) => void;
   focusCoordinates: (target: [number, number, number], offset?: [number, number, number]) => void;
   toggleLayer: (layerId: TwinLayerId) => void;
+  setLayer: (layerId: TwinLayerId, value: boolean) => void;
   setTwinStageExpanded: (expanded: boolean) => void;
+  pushNotification: (title: string, detail?: string, tone?: 'success' | 'info') => void;
+  dismissNotification: (id: string) => void;
 
   setPlotIrrigation: (plotId: string, mode: IrrigationMode) => void;
   commandRobot: (robotId: string, action: 'deploy' | 'charge' | 'pause' | 'offload') => void;
@@ -130,6 +141,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   selectedEntity: { type: 'plot', id: 'plot-a1' },
   selectedPlantId: INITIAL_PLANTS[0]?.id ?? null,
   twinStageExpanded: false,
+  notifications: [],
 
   initializeFromService: async () => {
     const snapshot = await farmService.fetchFarmSnapshot();
@@ -285,7 +297,32 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       },
     })),
 
+  setLayer: (layerId, value) =>
+    set((state) => ({
+      activeLayers: {
+        ...state.activeLayers,
+        [layerId]: value,
+      },
+    })),
+
   setTwinStageExpanded: (expanded) => set({ twinStageExpanded: expanded }),
+
+  pushNotification: (title, detail, tone = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    set((state) => ({
+      notifications: [{ id, title, detail, tone }, ...state.notifications].slice(0, 3),
+    }));
+    setTimeout(() => {
+      set((state) => ({
+        notifications: state.notifications.filter((n) => n.id !== id),
+      }));
+    }, 3600);
+  },
+
+  dismissNotification: (id) =>
+    set((state) => ({
+      notifications: state.notifications.filter((n) => n.id !== id),
+    })),
 
   setPlotIrrigation: (plotId, mode) => {
     void farmService.setPlotIrrigationMode(plotId, mode);
@@ -304,6 +341,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
       };
     });
+    get().pushNotification('Irrigation Updated', `Drip manifold switched to ${mode.toUpperCase()}`, 'success');
   },
 
   commandRobot: (robotId, action) => {
@@ -371,6 +409,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
       };
     });
+    get().pushNotification('Robot Mission Dispatched', 'Autonomous rover navigating to target plot', 'success');
   },
 
   triggerPlotHarvest: (plotId) => {
@@ -425,6 +464,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         operationalEvents: [evt, ...state.operationalEvents].slice(0, 20),
       };
     });
+    get().pushNotification('Drone Scan Launched', 'Aerial multispectral/thermal pass underway', 'info');
   },
 
   commandDrone: (droneId, action) => {
@@ -460,7 +500,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       simulationParams: { ...state.simulationParams, ...partial },
     })),
 
-  resetSimulation: () =>
+  resetSimulation: () => {
     set({
       elapsedSec: 0,
       plots: INITIAL_PLOTS,
@@ -475,5 +515,7 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       iotHistory: INITIAL_IOT_HISTORY,
       operationalEvents: INITIAL_OPERATIONAL_EVENTS,
       simulationParams: DEFAULT_SIMULATION_PARAMS,
-    }),
+    });
+    get().pushNotification('Simulation Reset', 'All plots, fleet & lifecycle records restored', 'info');
+  },
 }));

@@ -13,7 +13,8 @@ export interface NavModuleConfig {
     | 'ThermometerSun'
     | 'PackageCheck'
     | 'QrCode'
-    | 'SlidersHorizontal';
+    | 'SlidersHorizontal'
+    | 'Presentation';
   badge?: string;
 }
 
@@ -90,5 +91,14 @@ export const NAV_MODULES: NavModuleConfig[] = [
     path: '/analytics',
     description: 'Lifecycle scenario modeling, water savings & yield forecasting',
     iconName: 'SlidersHorizontal',
+  },
+  {
+    id: 'expo',
+    label: 'Expo Presentation Mode',
+    shortLabel: 'Expo Mode',
+    path: '/expo',
+    description: 'Full-screen guided lifecycle showcase for live expo demonstrations',
+    iconName: 'Presentation',
+    badge: 'EXPO',
   },
 ];

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Bell, Droplets, Pause, Play, RotateCcw, Thermometer } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bell, Droplets, Pause, Play, Presentation, RotateCcw, Thermometer } from 'lucide-react';
 import { SYSTEM_CONFIG } from '../../config/systemConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 
@@ -55,6 +56,15 @@ export const TopBar: React.FC = () => {
 
       {/* Simulation Controls */}
       <div className="flex items-center gap-2">
+        <Link
+          to="/expo"
+          className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+          title="Launch Full-Screen Guided Expo Presentation"
+        >
+          <Presentation className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Expo Mode</span>
+        </Link>
+
         <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900/80 p-0.5">
           <button
             type="button"
