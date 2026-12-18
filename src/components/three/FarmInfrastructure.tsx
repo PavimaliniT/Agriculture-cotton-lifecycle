@@ -36,15 +36,23 @@ export const FarmInfrastructure: React.FC = () => {
     selectedEntity?.type === 'charging_station' && selectedEntity.id === chargingStation.id;
   const isHubSelected =
     selectedEntity?.type === 'collection_hub' && selectedEntity.id === collectionHub.id;
+  const isIrrSelected = selectedEntity?.type === 'irrigation_system';
 
   return (
     <group name="farm-infrastructure">
-      {/* 1. SOLAR ROBOT CHARGING STATION (chg-01) */}
+      {/* 1. SOLAR ROBOT CHARGING & DOCKING STATION (chg-01) */}
       <group
         position={chargingStation.position}
         onClick={(e) => {
           e.stopPropagation();
           selectEntity({ type: 'charging_station', id: chargingStation.id });
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
         }}
       >
         <mesh position={[0, 0.06, 0]} receiveShadow>
@@ -70,16 +78,36 @@ export const FarmInfrastructure: React.FC = () => {
           <boxGeometry args={[6.3, 0.04, 7.2]} />
           <meshStandardMaterial color="#1e3a8a" metalness={0.7} roughness={0.2} />
         </mesh>
+        {/* 4 Rover Docking Pads + Charging Bollards */}
         {[-2.1, -0.7, 0.7, 2.1].map((zOff, idx) => (
-          <mesh key={idx} position={[0.4, 0.13, zOff]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.35, 0.48, 16]} />
-            <meshBasicMaterial color={idx === 0 ? '#15803d' : '#0284c7'} />
-          </mesh>
+          <React.Fragment key={idx}>
+            <mesh position={[0.4, 0.13, zOff]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.35, 0.48, 16]} />
+              <meshBasicMaterial color={idx === 0 ? '#15803d' : '#0284c7'} />
+            </mesh>
+            <mesh position={[-1.2, 0.55, zOff]} castShadow>
+              <boxGeometry args={[0.25, 0.9, 0.25]} />
+              <meshStandardMaterial color="#475569" roughness={0.45} />
+            </mesh>
+          </React.Fragment>
         ))}
-        <mesh position={[-2.2, 0.9, 0]} castShadow>
-          <boxGeometry args={[0.9, 1.7, 2.4]} />
+        {/* Power Inverter & Battery Cabinet */}
+        <mesh position={[-2.2, 0.95, 0]} castShadow>
+          <boxGeometry args={[0.95, 1.8, 2.6]} />
           <meshStandardMaterial color="#f1f5f9" roughness={0.5} />
         </mesh>
+        <mesh position={[-1.7, 1.1, 0]}>
+          <boxGeometry args={[0.05, 0.5, 0.9]} />
+          <meshStandardMaterial color="#15803d" />
+        </mesh>
+
+        {isChargingSelected && (
+          <mesh position={[0, 0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[4.4, 4.7, 4]} />
+            <meshBasicMaterial color="#15803d" />
+          </mesh>
+        )}
+
         {showMarkers && (
           <Html position={[0, 4.3, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
             <button
@@ -100,27 +128,71 @@ export const FarmInfrastructure: React.FC = () => {
         )}
       </group>
 
-      {/* 2. WATER RESERVOIR & IRRIGATION PUMP HOUSE */}
-      <group position={[resX, 0, resZ]}>
+      {/* 2. INSPECTABLE WATER RESERVOIR & IRRIGATION PUMP HOUSE */}
+      <group
+        position={[resX, 0, resZ]}
+        onClick={(e) => {
+          e.stopPropagation();
+          selectEntity({ type: 'irrigation_system', id: 'irr-main' });
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+      >
+        {/* Concrete Reservoir Walls */}
         <mesh position={[0, 0.25, 0]} receiveShadow castShadow>
-          <boxGeometry args={[7.2, 0.5, 8.2]} />
+          <boxGeometry args={[7.4, 0.5, 8.4]} />
           <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
         </mesh>
-        <mesh position={[0, 0.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[6.4, 7.4]} />
-          <meshStandardMaterial color="#0ea5e9" metalness={0.35} roughness={0.18} />
+        {/* Reflective Sunlit Water Surface */}
+        <mesh position={[0, 0.47, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[6.5, 7.5]} />
+          <meshStandardMaterial color="#0ea5e9" metalness={0.35} roughness={0.16} />
         </mesh>
+        {/* Twin Sand/Media Filtration Tanks */}
         {[-1.5, 1.5].map((zOff, idx) => (
-          <mesh key={idx} position={[4.2, 1.0, zOff]} castShadow>
-            <cylinderGeometry args={[0.7, 0.7, 2.0, 14]} />
+          <mesh key={idx} position={[4.3, 1.05, zOff]} castShadow>
+            <cylinderGeometry args={[0.7, 0.7, 2.1, 14]} />
             <meshStandardMaterial color="#0284c7" metalness={0.3} roughness={0.4} />
           </mesh>
         ))}
+        {/* Pump Control Shed */}
+        <mesh position={[4.3, 0.9, 0]} castShadow>
+          <boxGeometry args={[1.4, 1.8, 1.3]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.55} />
+        </mesh>
+        <mesh position={[4.3, 1.85, 0]} castShadow>
+          <boxGeometry args={[1.6, 0.14, 1.5]} />
+          <meshStandardMaterial color="#0369a1" roughness={0.5} />
+        </mesh>
+
+        {isIrrSelected && (
+          <mesh position={[0, 0.55, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[4.8, 5.1, 24]} />
+            <meshBasicMaterial color="#0284c7" />
+          </mesh>
+        )}
+
         {showMarkers && showIrrigation && (
-          <Html position={[0, 2.1, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
-            <div className="rounded-full border border-sky-200 bg-white/92 px-2.5 py-0.5 text-[10px] font-semibold text-sky-900 shadow-md backdrop-blur-md whitespace-nowrap">
-              💧 Irrigation Reservoir
-            </div>
+          <Html position={[0, 2.25, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                selectEntity({ type: 'irrigation_system', id: 'irr-main' });
+              }}
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold shadow-md backdrop-blur-md whitespace-nowrap ${
+                isIrrSelected
+                  ? 'border-sky-700 bg-sky-700 text-white'
+                  : 'border-sky-200 bg-white/92 text-sky-900'
+              }`}
+            >
+              💧 Irrigation Pump &amp; Reservoir
+            </button>
           </Html>
         )}
       </group>
@@ -147,6 +219,7 @@ export const FarmInfrastructure: React.FC = () => {
           <planeGeometry args={[1.4, 0.35]} />
           <meshBasicMaterial color="#059669" />
         </mesh>
+        {/* Telemetry Tower & Windsock Mast */}
         <mesh position={[3.2, 2.2, -2.5]} castShadow>
           <cylinderGeometry args={[0.12, 0.22, 4.4, 8]} />
           <meshStandardMaterial color="#94a3b8" metalness={0.5} />
@@ -154,6 +227,14 @@ export const FarmInfrastructure: React.FC = () => {
         <mesh ref={radarRef} position={[3.2, 4.5, -2.5]}>
           <boxGeometry args={[0.9, 0.2, 0.25]} />
           <meshStandardMaterial color="#0284c7" roughness={0.4} />
+        </mesh>
+        <mesh position={[-3.3, 1.4, -2.6]} castShadow>
+          <cylinderGeometry args={[0.04, 0.05, 2.8, 6]} />
+          <meshStandardMaterial color="#cbd5e1" />
+        </mesh>
+        <mesh position={[-2.95, 2.65, -2.6]} rotation={[0, 0, -Math.PI / 2.2]}>
+          <coneGeometry args={[0.16, 0.65, 8]} />
+          <meshStandardMaterial color="#ea580c" roughness={0.6} />
         </mesh>
         {showMarkers && (
           <Html position={[0, 2.4, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
@@ -164,16 +245,43 @@ export const FarmInfrastructure: React.FC = () => {
         )}
       </group>
 
-      {/* 4. AUTOMATED COTTON COLLECTION & TRACEABILITY HUB (hub-01) */}
+      {/* 4. FARM SERVICE & EQUIPMENT SHED */}
+      <group position={[-27.5, 0, -4.5]}>
+        <mesh position={[0, 0.06, 0]} receiveShadow>
+          <boxGeometry args={[4.4, 0.12, 4.0]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 1.1, 0]} castShadow receiveShadow>
+          <boxGeometry args={[3.8, 2.0, 3.4]} />
+          <meshStandardMaterial color="#f1f5f9" roughness={0.65} />
+        </mesh>
+        <mesh position={[0, 2.22, 0]} rotation={[0, 0, 0.08]} castShadow>
+          <boxGeometry args={[4.2, 0.16, 3.8]} />
+          <meshStandardMaterial color="#166534" roughness={0.55} />
+        </mesh>
+        <mesh position={[1.92, 0.9, 0]}>
+          <boxGeometry args={[0.04, 1.6, 1.3]} />
+          <meshStandardMaterial color="#64748b" />
+        </mesh>
+      </group>
+
+      {/* 5. AUTOMATED COTTON COLLECTION & STORAGE HUB (hub-01) */}
       <group
         position={collectionHub.position}
         onClick={(e) => {
           e.stopPropagation();
           selectEntity({ type: 'collection_hub', id: collectionHub.id });
         }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
       >
         <mesh position={[0, 0.08, 0]} receiveShadow>
-          <boxGeometry args={[8.2, 0.16, 9.2]} />
+          <boxGeometry args={[8.4, 0.16, 9.4]} />
           <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
         </mesh>
         {/* Main Light Agritech Warehouse */}
@@ -181,10 +289,26 @@ export const FarmInfrastructure: React.FC = () => {
           <boxGeometry args={[5.4, 2.8, 5.0]} />
           <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
         </mesh>
-        {/* Forest Green Roof Trim */}
+        {/* Loading Bay Canopy Awning */}
+        <mesh position={[0.6, 2.45, 2.0]} rotation={[0.12, 0, 0]} castShadow>
+          <boxGeometry args={[5.4, 0.1, 1.8]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+        </mesh>
+        {/* Forest Green Roof Trim + Ventilation Units */}
         <mesh position={[0.6, 2.96, -1.2]} castShadow>
           <boxGeometry args={[5.7, 0.18, 5.3]} />
           <meshStandardMaterial color={isHubSelected ? '#15803d' : '#166534'} roughness={0.5} />
+        </mesh>
+        {[-0.4, 1.6].map((vx, i) => (
+          <mesh key={i} position={[vx, 3.22, -1.2]} castShadow>
+            <cylinderGeometry args={[0.35, 0.4, 0.35, 10]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.4} />
+          </mesh>
+        ))}
+        {/* Weighbridge Platform Plate */}
+        <mesh position={[-1.8, 0.17, 3.6]} receiveShadow>
+          <boxGeometry args={[2.2, 0.04, 1.6]} />
+          <meshStandardMaterial color="#64748b" metalness={0.4} />
         </mesh>
         {/* Stacked White Cotton Bales on Loading Bay */}
         {[
@@ -201,14 +325,14 @@ export const FarmInfrastructure: React.FC = () => {
         ))}
 
         {showCollectionPoints && (
-          <mesh position={[-1.8, 0.18, 3.6]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.85, 1.05, 24]} />
+          <mesh position={[-1.8, 0.2, 3.6]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.95, 1.15, 24]} />
             <meshBasicMaterial color="#15803d" />
           </mesh>
         )}
 
         {showMarkers && showCollectionPoints && (
-          <Html position={[0, 3.8, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+          <Html position={[0, 3.9, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
             <button
               type="button"
               onClick={(e) => {
@@ -227,7 +351,7 @@ export const FarmInfrastructure: React.FC = () => {
         )}
       </group>
 
-      {/* 5. IOT WEATHER STATIONS */}
+      {/* 6. IOT WEATHER STATIONS */}
       {weatherStations.map((ws, idx) => {
         const isWsSelected =
           selectedEntity?.type === 'weather_station' && selectedEntity.id === ws.id;
@@ -239,6 +363,13 @@ export const FarmInfrastructure: React.FC = () => {
               e.stopPropagation();
               selectEntity({ type: 'weather_station', id: ws.id });
             }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = 'auto';
+            }}
           >
             <mesh position={[0, 0.08, 0]} receiveShadow>
               <cylinderGeometry args={[0.7, 0.8, 0.16, 12]} />
@@ -248,10 +379,21 @@ export const FarmInfrastructure: React.FC = () => {
               <cylinderGeometry args={[0.07, 0.1, 3.4, 8]} />
               <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.35} />
             </mesh>
+            {/* Stevenson Radiation Shield */}
             <mesh position={[0.28, 2.2, 0]} castShadow>
               <cylinderGeometry args={[0.2, 0.2, 0.45, 10]} />
               <meshStandardMaterial color="#ffffff" roughness={0.4} />
             </mesh>
+            {/* Tipping-Bucket Rain Gauge & Solar Panel */}
+            <mesh position={[-0.28, 1.7, 0]} castShadow>
+              <cylinderGeometry args={[0.12, 0.12, 0.35, 10]} />
+              <meshStandardMaterial color="#cbd5e1" />
+            </mesh>
+            <mesh position={[0, 2.8, 0.22]} rotation={[0.45, 0, 0]} castShadow>
+              <boxGeometry args={[0.5, 0.03, 0.38]} />
+              <meshStandardMaterial color="#1e3a8a" metalness={0.6} />
+            </mesh>
+            {/* Rotating 3-Cup Anemometer */}
             <group
               ref={(el) => {
                 anemometerRefs.current[idx] = el;

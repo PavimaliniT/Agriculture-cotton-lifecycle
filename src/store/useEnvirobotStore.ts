@@ -280,6 +280,9 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         target = [sensor.position[0], 0.8, sensor.position[2]];
         offset = [6.5, 5.2, 7.2];
       }
+    } else if (entity.type === 'irrigation_system') {
+      target = [-20, 1.0, 9];
+      offset = [11, 8, 12];
     } else if (entity.type === 'robot') {
       const robot = state.robots.find((r) => r.id === entity.id);
       if (robot) {

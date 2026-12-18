@@ -248,6 +248,48 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       );
     }
 
+    if (selectedEntity.type === 'irrigation_system') {
+      const activeIrrPlots = plots
+        .filter(
+          (p) =>
+            p.irrigationMode === 'active' ||
+            (p.irrigationMode === 'auto' && p.soil.moisturePct < p.targetMoisturePct - 2)
+        )
+        .map((p) => p.code);
+      return (
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-sky-800">
+              IRRIGATION PUMP &amp; PIPE NETWORK
+            </span>
+            <button onClick={() => selectEntity(null, false)} className="text-slate-400 hover:text-slate-700">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-1 text-[11px] text-slate-600">
+            Active Drip Plots:{' '}
+            <span className="font-semibold text-sky-800">
+              {activeIrrPlots.length > 0 ? activeIrrPlots.join(', ') : 'Standby'}
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Flow Rate</div>
+              <div className="font-semibold text-sky-700">142 L/m</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Pressure</div>
+              <div className="font-semibold text-slate-900">2.4 bar</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Reservoir</div>
+              <div className="font-semibold text-emerald-700">88%</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     if (selectedEntity.type === 'charging_station') {
       return (
         <div>
@@ -259,9 +301,21 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-1.5 font-mono text-[11px] text-slate-700">
-            Solar {chargingStation.solarOutputKw} kW · Bays {chargingStation.baysOccupied}/
-            {chargingStation.baysTotal}
+          <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Solar Output</div>
+              <div className="font-semibold text-emerald-700">{chargingStation.solarOutputKw} kW</div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Docks</div>
+              <div className="font-semibold text-sky-700">
+                {chargingStation.baysOccupied}/{chargingStation.baysTotal} Busy
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-1.5">
+              <div className="text-[9px] text-slate-500">Reserve</div>
+              <div className="font-semibold text-slate-900">{chargingStation.gridReservePct}%</div>
+            </div>
           </div>
         </div>
       );
@@ -275,9 +329,23 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="mt-1.5 font-mono text-[11px] text-slate-700">
-          Load {collectionHub.currentLoadKg.toLocaleString()} /{' '}
-          {collectionHub.capacityKg.toLocaleString()} kg · {collectionHub.activeLots} Active Lots
+        <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px]">
+          <div className="rounded-lg bg-slate-50 p-1.5">
+            <div className="text-[9px] text-slate-500">Stored Lint</div>
+            <div className="font-semibold text-emerald-700">
+              {collectionHub.currentLoadKg.toLocaleString()} kg
+            </div>
+          </div>
+          <div className="rounded-lg bg-slate-50 p-1.5">
+            <div className="text-[9px] text-slate-500">Active Lots</div>
+            <div className="font-semibold text-sky-700">{collectionHub.activeLots} Bales</div>
+          </div>
+          <div className="rounded-lg bg-slate-50 p-1.5">
+            <div className="text-[9px] text-slate-500">Chamber RH</div>
+            <div className="font-semibold text-slate-900">
+              {collectionHub.storageEnv.chamberHumidityPct}%
+            </div>
+          </div>
         </div>
       </div>
     );

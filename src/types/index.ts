@@ -30,6 +30,7 @@ export type SelectableEntityType =
   | 'plot'
   | 'plant'
   | 'iot_sensor'
+  | 'irrigation_system'
   | 'robot'
   | 'drone'
   | 'weather_station'

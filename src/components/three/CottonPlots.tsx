@@ -5,6 +5,7 @@ import { GROWTH_STAGE_META } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 import { CottonPlot } from '../../types';
 import { CottonPlant } from './CottonPlant';
+import { getSoilTexture } from './proceduralTextures';
 
 interface SinglePlotProps {
   plot: CottonPlot;
@@ -38,6 +39,7 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const isSelected = selectedEntity?.type === 'plot' && selectedEntity.id === plot.id;
   const stageMeta = GROWTH_STAGE_META[plot.growthStage];
   const [width, depth] = plot.size;
+  const soilTexture = useMemo(() => getSoilTexture(), []);
 
   // Natural sunlit agricultural soil colors
   const soilColor = useMemo(() => {
@@ -78,14 +80,18 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
       {/* Raised Agricultural Soil Bed */}
       <mesh position={[0, 0.07, 0]} receiveShadow castShadow>
         <boxGeometry args={[width, 0.14, depth]} />
-        <meshStandardMaterial color={soilColor} roughness={0.94} />
+        <meshStandardMaterial
+          color={soilColor}
+          map={activeLayers.moistureHeatmap ? null : soilTexture}
+          roughness={0.94}
+        />
       </mesh>
 
       {/* Furrowed Soil Ridges */}
       {[-3.1, -1.03, 1.03, 3.1].map((rx, idx) => (
         <mesh key={idx} position={[rx, 0.145, 0]} receiveShadow>
           <boxGeometry args={[0.92, 0.045, depth - 0.8]} />
-          <meshStandardMaterial color="#3d2c1e" roughness={0.96} />
+          <meshStandardMaterial color="#3d2c1e" map={soilTexture} roughness={0.96} />
         </mesh>
       ))}
 
