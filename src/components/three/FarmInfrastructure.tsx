@@ -109,7 +109,7 @@ export const FarmInfrastructure: React.FC = () => {
         )}
 
         {showMarkers && (
-          <Html position={[0, 4.3, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+          <Html position={[0, 4.3, 0]} center zIndexRange={[10, 0]}>
             <button
               type="button"
               onClick={(e) => {
@@ -178,7 +178,7 @@ export const FarmInfrastructure: React.FC = () => {
         )}
 
         {showMarkers && showIrrigation && (
-          <Html position={[0, 2.25, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+          <Html position={[0, 2.25, 0]} center zIndexRange={[10, 0]}>
             <button
               type="button"
               onClick={(e) => {
@@ -237,7 +237,7 @@ export const FarmInfrastructure: React.FC = () => {
           <meshStandardMaterial color="#ea580c" roughness={0.6} />
         </mesh>
         {showMarkers && (
-          <Html position={[0, 2.4, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+          <Html position={[0, 2.4, 0]} center zIndexRange={[10, 0]}>
             <div className="rounded-full border border-emerald-200 bg-white/92 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900 shadow-md backdrop-blur-md whitespace-nowrap">
               🛸 Drone Launch Port
             </div>
@@ -332,7 +332,7 @@ export const FarmInfrastructure: React.FC = () => {
         )}
 
         {showMarkers && showCollectionPoints && (
-          <Html position={[0, 3.9, 0]} center distanceFactor={28} zIndexRange={[10, 0]}>
+          <Html position={[0, 3.9, 0]} center zIndexRange={[10, 0]}>
             <button
               type="button"
               onClick={(e) => {
@@ -414,7 +414,7 @@ export const FarmInfrastructure: React.FC = () => {
               <meshStandardMaterial color={isWsSelected ? '#15803d' : '#0284c7'} />
             </mesh>
             {showMarkers && (
-              <Html position={[0, 4.3, 0]} center distanceFactor={26} zIndexRange={[10, 0]}>
+              <Html position={[0, 4.3, 0]} center zIndexRange={[10, 0]}>
                 <button
                   type="button"
                   onClick={(e) => {

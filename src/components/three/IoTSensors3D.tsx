@@ -72,7 +72,7 @@ export const IoTSensors3D: React.FC = () => {
             )}
 
             {showLabels && (
-              <Html position={[0, 1.25, 0]} center distanceFactor={25} zIndexRange={[10, 0]}>
+              <Html position={[0, 1.25, 0]} center zIndexRange={[10, 0]}>
                 <button
                   type="button"
                   onClick={(e) => {

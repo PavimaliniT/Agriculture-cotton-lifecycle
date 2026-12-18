@@ -463,7 +463,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       {/* Bottom Selected Entity Inspector & Farm Minimap */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end justify-between gap-2">
         {selectedEntity ? (
-          <div className="pointer-events-auto w-72 sm:w-80 rounded-xl border border-emerald-200 bg-white/94 p-3 shadow-xl backdrop-blur-md">
+          <div className="pointer-events-auto w-72 sm:w-80 rounded-xl border border-emerald-200 bg-white/95 p-3 shadow-xl backdrop-blur-md">
             {renderSelectedInspector()}
           </div>
         ) : (

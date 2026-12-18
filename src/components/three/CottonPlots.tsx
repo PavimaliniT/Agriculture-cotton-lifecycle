@@ -166,7 +166,7 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
 
       {/* Floating Daytime Telemetry Label */}
       {activeLayers.hudMarkers && (
-        <Html position={[0, 2.25, 0]} center distanceFactor={26} zIndexRange={[10, 0]}>
+        <Html position={[0, 2.25, 0]} center zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={(e) => {

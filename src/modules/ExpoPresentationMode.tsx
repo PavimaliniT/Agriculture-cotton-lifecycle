@@ -214,7 +214,7 @@ export const ExpoPresentationMode: React.FC = () => {
 
       {/* Top-Right Compact Live Sync Feed */}
       <aside className="pointer-events-none absolute right-4 top-24 z-40 hidden w-80 space-y-2 lg:block">
-        <div className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/92 p-3 shadow-lg backdrop-blur-md">
+        <div className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur-md">
           <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-800">
             <span>Live Twin Synchronization</span>
             <span className="font-mono">12 Hz</span>
@@ -235,7 +235,7 @@ export const ExpoPresentationMode: React.FC = () => {
 
       {/* Bottom Guided Story Card + Minimap */}
       <footer className="pointer-events-none absolute inset-x-4 bottom-4 z-40 flex flex-col items-stretch justify-between gap-3 lg:flex-row lg:items-end">
-        <div className="pointer-events-auto max-w-2xl rounded-2xl border border-slate-200 bg-white/94 p-4 shadow-xl backdrop-blur-md">
+        <div className="pointer-events-auto max-w-2xl rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur-md">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
               CHAPTER {chapterIdx + 1} / {chapters.length} · {activeChapter.lifecyclePhase}
