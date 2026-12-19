@@ -23,6 +23,8 @@ export const ManualRobotControlPanel: React.FC = () => {
   const setTargetPlant = useEnvirobotStore((s) => s.setTargetPlant);
 
   const moveRobotManual = useEnvirobotStore((s) => s.moveRobotManual);
+  const moveRobotToPlant = useEnvirobotStore((s) => s.moveRobotToPlant);
+  const sendRobotToChargingStation = useEnvirobotStore((s) => s.sendRobotToChargingStation);
   const stopRobotManual = useEnvirobotStore((s) => s.stopRobotManual);
   const adjustRobotArm = useEnvirobotStore((s) => s.adjustRobotArm);
   const manualPickBoll = useEnvirobotStore((s) => s.manualPickBoll);
@@ -32,7 +34,7 @@ export const ManualRobotControlPanel: React.FC = () => {
   const maturePlants = plants.filter((p) => p.openBolls > 0);
   const headingDeg = Math.round(((activeRobot?.headingRad ?? 0) * 180) / Math.PI) % 360;
 
-  // Keyboard controls (disabled when typing in inputs/selects/textareas)
+  // WASD Keyboard controls for robot drive (Arrow keys reserved cleanly for Farm Camera Navigation)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -41,16 +43,16 @@ export const ManualRobotControlPanel: React.FC = () => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
-      if (key === 'w' || e.key === 'ArrowUp') {
+      if (key === 'w') {
         e.preventDefault();
         moveRobotManual('forward');
-      } else if (key === 's' || e.key === 'ArrowDown') {
+      } else if (key === 's') {
         e.preventDefault();
         moveRobotManual('backward');
-      } else if (key === 'a' || e.key === 'ArrowLeft') {
+      } else if (key === 'a') {
         e.preventDefault();
         moveRobotManual('left');
-      } else if (key === 'd' || e.key === 'ArrowRight') {
+      } else if (key === 'd') {
         e.preventDefault();
         moveRobotManual('right');
       } else if (e.key === ' ') {
@@ -83,7 +85,7 @@ export const ManualRobotControlPanel: React.FC = () => {
               Manual Robot &amp; Robotic Arm Control
             </h3>
             <p className="text-[11px] text-slate-600">
-              Direct movement &amp; picking (WASD / Arrows, Q/E Arm, P Pick, R Release, Space Stop)
+              WASD: Drive · Q/E: Arm · P: Pick · R: Release · Space: Stop (Arrows walk Farm Camera)
             </p>
           </div>
         </div>
@@ -129,6 +131,27 @@ export const ManualRobotControlPanel: React.FC = () => {
             ))}
           </select>
         </div>
+      </div>
+
+      {/* Explicit Destination Navigation Commands */}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            const tp = activeRobot.targetPlantId ?? maturePlants[0]?.id;
+            if (tp) moveRobotToPlant(tp);
+          }}
+          className="rounded-lg border border-sky-700 bg-sky-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-800"
+        >
+          Drive to Target Plant
+        </button>
+        <button
+          type="button"
+          onClick={() => sendRobotToChargingStation(activeRobot.id)}
+          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-500"
+        >
+          Drive to Charging Bay
+        </button>
       </div>
 
       {/* Live Position, Heading, Arm & Gripper Telemetry */}

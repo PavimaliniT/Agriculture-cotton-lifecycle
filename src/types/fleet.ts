@@ -7,6 +7,7 @@ export type RobotState =
   | 'scanning_plant'
   | 'selective_picking'
   | 'returning_to_hub'
+  | 'returning_to_charge'
   | 'offloading'
   | 'charging'
   | 'idle';
@@ -21,10 +22,16 @@ export interface MachineHealth {
 
 export type ArmPickingPhase =
   | 'idle'
+  | 'scanning'
+  | 'aligning'
+  | 'extending'
   | 'lowering'
+  | 'opening_gripper'
   | 'gripping'
   | 'detaching'
-  | 'transferring';
+  | 'retracting'
+  | 'transferring'
+  | 'releasing';
 
 export interface AutonomousRobot {
   id: string;
@@ -35,6 +42,7 @@ export interface AutonomousRobot {
   assignedPlotId: string | null;
   currentTaskLabel: string;
   targetPlantId: string | null;
+  targetBollId?: string | null;
   waypointIndex: number;
   taskProgressPct: number;
   bollsPickedSession: number;
@@ -42,9 +50,18 @@ export interface AutonomousRobot {
   position: [number, number, number];
   headingRad: number;
   armHeight: number; // 0 (lowered) to 1 (raised)
+  armYawRad?: number;
+  armExtensionPct?: number; // 0 (retracted) to 1 (extended toward boll)
+  gripperOpenPct?: number; // 0 (closed) to 1 (open)
   gripperHoldingBoll: boolean;
   armPhase: ArmPickingPhase;
   movementStatus: string;
+  manualOverrideActive?: boolean;
+  moveTarget?: [number, number, number] | null;
+  pickingSequenceActive?: boolean;
+  pickingSequencePaused?: boolean;
+  pickingStepIndex?: number;
+  pickingStepProgress?: number;
   patrolCenter: [number, number, number];
   patrolRadius: [number, number];
   phaseOffset: number;

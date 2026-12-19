@@ -1,6 +1,6 @@
 import React, { Suspense, useRef } from 'react';
 import { Sky } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA_PRESETS } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
@@ -15,13 +15,36 @@ import { TerrainAndRoads } from './TerrainAndRoads';
 
 const SimulationLoopBridge: React.FC = () => {
   const tickSimulation = useEnvirobotStore((s) => s.tickSimulation);
+  const showFpsHud = useEnvirobotStore((s) => s.showFpsHud);
+  const setFpsStats = useEnvirobotStore((s) => s.setFpsStats);
+  const { gl } = useThree();
+
   const accum = useRef(0);
+  const fpsAccum = useRef(0);
+  const frameCount = useRef(0);
 
   useFrame((_, delta) => {
     accum.current += delta;
     if (accum.current >= 0.2) {
       tickSimulation(accum.current);
       accum.current = 0;
+    }
+
+    if (showFpsHud) {
+      fpsAccum.current += delta;
+      frameCount.current += 1;
+      if (fpsAccum.current >= 0.6) {
+        const fps = Math.round(frameCount.current / fpsAccum.current);
+        const frameMs = Number(((fpsAccum.current / Math.max(1, frameCount.current)) * 1000).toFixed(1));
+        setFpsStats({
+          fps,
+          frameMs,
+          drawCalls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+        });
+        fpsAccum.current = 0;
+        frameCount.current = 0;
+      }
     }
   });
 

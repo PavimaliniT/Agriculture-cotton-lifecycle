@@ -1,4 +1,112 @@
-import { CottonPlot, CottonPlantRecord, PlantAnomalyType, PlantResidueStatus } from '../types';
+import {
+  CottonBollRecord,
+  CottonPlot,
+  CottonPlantRecord,
+  PlantAnomalyType,
+  PlantResidueStatus,
+} from '../types';
+
+const OPEN_POSITIONS: [number, number, number][] = [
+  [0.19, 0.92, 0.1],
+  [-0.2, 0.86, -0.09],
+  [0.05, 1.02, -0.15],
+  [-0.1, 0.8, 0.21],
+  [0.22, 0.72, -0.13],
+];
+
+const UNOPENED_POSITIONS: [number, number, number][] = [
+  [-0.19, 0.68, 0.12],
+  [0.12, 0.75, 0.19],
+  [0.0, 0.78, -0.2],
+  [0.21, 0.6, 0.0],
+];
+
+function buildBollsForPlant(
+  plantId: string,
+  plotCode: string,
+  row: number,
+  col: number,
+  seed: number,
+  openBolls: number,
+  unopenedBolls: number,
+  damagedBolls: number,
+  driedBolls: number,
+  stage: CottonPlantRecord['stage']
+): CottonBollRecord[] {
+  const bolls: CottonBollRecord[] = [];
+  let bNum = 1;
+  const makeId = () =>
+    `${plotCode}-R${row + 1}C${col + 1}-B${String(bNum++).padStart(2, '0')}`;
+
+  for (let i = 0; i < openBolls && i < OPEN_POSITIONS.length; i++) {
+    const isPartial = stage === 'boll_open' && i === openBolls - 1 && (seed + i) % 3 === 0 && openBolls >= 3;
+    const mat = isPartial ? 72 + ((seed + i) % 10) : 90 + ((seed + i * 3) % 9);
+    const conf = Number((92.4 + ((seed + i * 7) % 65) * 0.1).toFixed(1));
+    bolls.push({
+      id: makeId(),
+      plantId,
+      localPosition: OPEN_POSITIONS[i],
+      category: isPartial ? 'partially_opened' : 'mature_open',
+      maturityPct: mat,
+      confidencePct: conf,
+      estimatedQuality: isPartial ? 'Grade A' : 'Premium Grade A+',
+      eligible: !isPartial || mat >= 76,
+      reason: isPartial
+        ? mat >= 76
+          ? 'Partially opened boll passes 76% maturity threshold — eligible for gentle pick.'
+          : 'Partially opened (<76% maturity) — hold 2 days for full lint expansion.'
+        : 'Mature open white boll (>90% dry fluff) — optimal for selective picking.',
+      revisitScheduled: isPartial && mat < 76,
+    });
+  }
+
+  for (let i = 0; i < unopenedBolls && i < UNOPENED_POSITIONS.length; i++) {
+    bolls.push({
+      id: makeId(),
+      plantId,
+      localPosition: UNOPENED_POSITIONS[i],
+      category: 'immature_unopened',
+      maturityPct: 38 + ((seed + i * 5) % 24),
+      confidencePct: 95.8,
+      estimatedQuality: 'Hold / Monitor',
+      eligible: false,
+      reason: 'Closed green immature boll — leave intact on plant & schedule 4-day revisit.',
+      revisitScheduled: true,
+    });
+  }
+
+  if (damagedBolls > 0) {
+    bolls.push({
+      id: makeId(),
+      plantId,
+      localPosition: [-0.16, 0.58, -0.14],
+      category: 'damaged_rotten',
+      maturityPct: 44,
+      confidencePct: 94.1,
+      estimatedQuality: 'Reject',
+      eligible: false,
+      reason: 'Discoloured / bollworm-damaged tissue — rejected from premium lint harvest.',
+      revisitScheduled: false,
+    });
+  }
+
+  if (driedBolls > 0 && stage === 'boll_open') {
+    bolls.push({
+      id: makeId(),
+      plantId,
+      localPosition: [0.15, 0.52, 0.14],
+      category: 'empty_harvested',
+      maturityPct: 100,
+      confidencePct: 98.0,
+      estimatedQuality: 'Harvested',
+      eligible: false,
+      reason: 'Empty dried carpel shell / prior harvest scar — skip duplicate pick.',
+      revisitScheduled: false,
+    });
+  }
+
+  return bolls;
+}
 
 /**
  * Generates deterministic 4x6 plant-level records inside each cotton plot
@@ -85,8 +193,22 @@ export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[]
           residueMassKg = 1.6;
         }
 
+        const plantId = `${plot.id}-r${r}-c${c}`;
+        const bolls = buildBollsForPlant(
+          plantId,
+          plot.code,
+          r,
+          c,
+          seed,
+          openBolls,
+          unopenedBolls,
+          damagedBolls,
+          driedBolls,
+          plot.growthStage
+        );
+
         records.push({
-          id: `${plot.id}-r${r}-c${c}`,
+          id: plantId,
           plotId: plot.id,
           row: r,
           col: c,
@@ -103,6 +225,7 @@ export function generatePlantsForPlots(plots: CottonPlot[]): CottonPlantRecord[]
           damagedBolls,
           driedBolls,
           pickedBolls: 0,
+          bolls,
           isDeadPlant,
           residueStatus,
           residueMassKg,

@@ -30,6 +30,7 @@ export type CameraPresetId =
 export type SelectableEntityType =
   | 'plot'
   | 'plant'
+  | 'boll'
   | 'iot_sensor'
   | 'irrigation_system'
   | 'processing_station'

@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { CAMERA_PRESETS } from '../config/sceneConfig';
+import {
+  BOLL_PROCESS_STAGES,
+  CAMERA_PRESETS,
+  FARM_NAVIGATION_AREAS,
+} from '../config/sceneConfig';
 import { farmService } from '../services/farmService';
 import {
   DEFAULT_SIMULATION_PARAMS,
@@ -41,6 +45,7 @@ import {
   IrrigationMode,
   OperationalEvent,
   ProcessingAndWasteState,
+  ProcessingStationId,
   ProcessWalkthroughState,
   SatelliteIndicator,
   SelectedEntity,
@@ -97,16 +102,21 @@ interface EnvirobotState {
   cameraAutoFollow: boolean;
   selectedEntity: SelectedEntity | null;
   selectedPlantId: string | null;
+  selectedBollId: string | null;
   activeRobotId: string;
   inspectorPanelOpen: boolean;
   twinStageExpanded: boolean;
+  showFpsHud: boolean;
+  fpsStats: { fps: number; frameMs: number; drawCalls: number; triangles: number };
   notifications: SystemToast[];
 
   initializeFromService: () => Promise<void>;
   tickSimulation: (dtSec: number) => void;
   selectEntity: (entity: SelectedEntity | null, focusCamera?: boolean) => void;
   selectPlant: (plantId: string, focusCamera?: boolean) => void;
+  selectBoll: (bollId: string | null) => void;
   setCameraPreset: (presetId: CameraPresetId) => void;
+  navigateToFarmArea: (areaId: string) => void;
   zoomCamera: (factor: number) => void;
   focusCoordinates: (target: [number, number, number], offset?: [number, number, number]) => void;
   toggleLayer: (layerId: TwinLayerId) => void;
@@ -115,11 +125,22 @@ interface EnvirobotState {
   setCameraAutoFollow: (enabled: boolean) => void;
   setInspectorPanelOpen: (open: boolean) => void;
   toggleInspectorPanel: () => void;
+  toggleFpsHud: () => void;
+  setFpsStats: (stats: { fps: number; frameMs: number; drawCalls: number; triangles: number }) => void;
   setActiveRobotId: (robotId: string) => void;
   setTargetPlant: (plantId: string) => void;
   moveRobotManual: (direction: 'forward' | 'backward' | 'left' | 'right') => void;
+  moveRobotToPlant: (plantId: string) => void;
+  moveRobotToPoint: (target: [number, number, number], label?: string) => void;
+  sendRobotToChargingStation: (robotId: string) => void;
   stopRobotManual: () => void;
   adjustRobotArm: (delta: number) => void;
+  startPlantScanning: (plantId?: string) => void;
+  pickSelectedBoll: () => void;
+  pauseRobotPicking: () => void;
+  resumeRobotPicking: () => void;
+  stopRobotPicking: () => void;
+  resetRobotPicking: () => void;
   manualPickBoll: () => void;
   manualReleaseBoll: () => void;
 
@@ -128,9 +149,12 @@ interface EnvirobotState {
   resumeProcess: () => void;
   nextProcessStep: () => void;
   prevProcessStep: () => void;
+  skipProcessStep: () => void;
   restartProcess: () => void;
+  exitWalkthrough: () => void;
   setProcessStage: (stageIndex: number) => void;
   setProcessSpeed: (speedMultiplier: number) => void;
+  setWalkthroughFollowCamera: (follow: boolean) => void;
 
   pushNotification: (title: string, detail?: string, tone?: 'success' | 'info') => void;
   dismissNotification: (id: string) => void;
@@ -144,6 +168,17 @@ interface EnvirobotState {
   acknowledgeAlert: (alertId: string) => void;
   toggleHarvesting: () => void;
   toggleSorting: () => void;
+  startFactoryProcessing: () => void;
+  pauseFactoryProcessing: () => void;
+  resumeFactoryProcessing: () => void;
+  stopFactoryProcessing: () => void;
+  resetFactoryProcessing: () => void;
+  nextFactoryStage: () => void;
+  prevFactoryStage: () => void;
+  setFactoryStage: (stageIndex: number) => void;
+  startSelectedMachine: (stationId: ProcessingStationId) => void;
+  stopSelectedMachine: (stationId: ProcessingStationId) => void;
+  selectProcessingStation: (stationId: ProcessingStationId, focusCamera?: boolean) => void;
   collectAndCompostHealthyResidue: () => void;
   segregateDiseasedResidue: () => void;
   updateSimulationParams: (partial: Partial<SimulationParams>) => void;
@@ -194,9 +229,12 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   cameraAutoFollow: false,
   selectedEntity: { type: 'plot', id: 'plot-a1' },
   selectedPlantId: 'plot-a1-r0-c2',
+  selectedBollId: 'A1-R1C3-B01',
   activeRobotId: 'rob-01',
   inspectorPanelOpen: true,
   twinStageExpanded: false,
+  showFpsHud: false,
+  fpsStats: { fps: 60, frameMs: 16.6, drawCalls: 0, triangles: 0 },
   notifications: [],
 
   initializeFromService: async () => {
@@ -309,6 +347,15 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       if (firstPlant) set({ selectedPlantId: firstPlant.id });
     } else if (entity?.type === 'robot') {
       set({ activeRobotId: entity.id });
+    } else if (entity?.type === 'processing_station') {
+      const stIdx = get().processing.stations.findIndex((item) => item.id === entity.id);
+      set((s) => ({
+        processing: {
+          ...s.processing,
+          selectedStationId: entity.id as ProcessingStationId,
+          activeStageIndex: stIdx >= 0 ? stIdx : s.processing.activeStageIndex,
+        },
+      }));
     }
 
     const shouldFocus = focusCamera || get().cameraAutoFollow;
@@ -350,8 +397,16 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     } else if (entity.type === 'processing_station') {
       const st = state.processing.stations.find((item) => item.id === entity.id);
       if (st) {
-        target = [st.position[0], 1.2, st.position[2]];
-        offset = [9, 6, 9];
+        const idx = state.processing.stations.findIndex((item) => item.id === entity.id);
+        set((s) => ({
+          processing: {
+            ...s.processing,
+            selectedStationId: st.id,
+            activeStageIndex: idx >= 0 ? idx : s.processing.activeStageIndex,
+          },
+        }));
+        target = [st.position[0], 1.35, st.position[2]];
+        offset = [7.2, 4.8, 6.2];
       }
     } else if (entity.type === 'compost_unit') {
       target = [23, 1.0, 21.5];
@@ -388,7 +443,21 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   },
 
   selectPlant: (plantId, focusCamera = false) => {
+    const plant = get().plants.find((pl) => pl.id === plantId);
+    const firstEligible =
+      plant?.bolls.find((b) => b.eligible)?.id ?? plant?.bolls[0]?.id ?? null;
+    set({ selectedBollId: firstEligible });
     get().selectEntity({ type: 'plant', id: plantId }, focusCamera);
+  },
+
+  selectBoll: (bollId) => {
+    const state = get();
+    set({
+      selectedBollId: bollId,
+      robots: state.robots.map((r) =>
+        r.id === state.activeRobotId ? { ...r, targetBollId: bollId } : r
+      ),
+    });
   },
 
   setCameraPreset: (presetId) => {
@@ -402,6 +471,22 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       },
     });
   },
+
+  navigateToFarmArea: (areaId) => {
+    const area = FARM_NAVIGATION_AREAS.find((a) => a.id === areaId);
+    if (!area) return;
+    set({
+      cameraFocusRequest: {
+        position: area.position,
+        target: area.target,
+        nonce: Date.now() + Math.random(),
+      },
+    });
+    get().pushNotification(`Navigated to ${area.shortLabel}`, area.description, 'info');
+  },
+
+  toggleFpsHud: () => set((s) => ({ showFpsHud: !s.showFpsHud })),
+  setFpsStats: (fpsStats) => set({ fpsStats }),
 
   zoomCamera: (factor) =>
     set({
@@ -493,10 +578,12 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       nextX,
       nextZ,
       robot.position[0],
-      robot.position[2]
+      robot.position[2],
+      state.robots,
+      robot.id
     );
     if (checked.blocked) {
-      statusLabel = 'Boundary / Obstacle Limit';
+      statusLabel = 'Obstacle / Boundary Guard';
     }
 
     set((s) => ({
@@ -506,13 +593,84 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
               ...r,
               position: [checked.x, 0, checked.z],
               headingRad: nextHeading,
-              speedMs: direction === 'left' || direction === 'right' ? 0 : 1.2,
+              speedMs: direction === 'left' || direction === 'right' ? 0.4 : 1.5,
               state: 'active',
+              manualOverrideActive: true,
+              moveTarget: null,
+              pickingSequenceActive: false,
               movementStatus: statusLabel,
             }
           : r
       ),
     }));
+  },
+
+  moveRobotToPlant: (plantId) => {
+    const state = get();
+    const plant = state.plants.find((pl) => pl.id === plantId);
+    const plot = plant ? state.plots.find((p) => p.id === plant.plotId) : undefined;
+    if (!plant || !plot) return;
+    const dest: [number, number, number] = [
+      plot.position[0] + plant.position[0] + 0.58,
+      0,
+      plot.position[2] + plant.position[2],
+    ];
+    set((s) => ({
+      selectedPlantId: plantId,
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              targetPlantId: plantId,
+              manualOverrideActive: false,
+              pickingSequenceActive: false,
+              moveTarget: dest,
+              state: 'navigating',
+              speedMs: 2.2,
+              movementStatus: `Navigating to ${plant.plotId.toUpperCase()} Plant`,
+            }
+          : r
+      ),
+    }));
+    get().pushNotification('Robot Dispatched', `Driving rover to ${plant.plotId.toUpperCase()} R${plant.row + 1}C${plant.col + 1}`, 'info');
+  },
+
+  moveRobotToPoint: (target, label = 'Navigating to Zone') => {
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              manualOverrideActive: false,
+              pickingSequenceActive: false,
+              moveTarget: target,
+              state: 'navigating',
+              speedMs: 2.2,
+              movementStatus: label,
+            }
+          : r
+      ),
+    }));
+  },
+
+  sendRobotToChargingStation: (robotId) => {
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              manualOverrideActive: false,
+              pickingSequenceActive: false,
+              moveTarget: [-21.5, 0, -11],
+              state: 'returning_to_charge',
+              speedMs: 2.6,
+              currentTaskLabel: 'Returning to Solar Charging Station',
+              movementStatus: 'Driving to Charger',
+            }
+          : r
+      ),
+    }));
+    get().pushNotification('Returning to Charger', 'Rover driving smoothly to Solar Charging Bay', 'info');
   },
 
   stopRobotManual: () => {
@@ -521,11 +679,146 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       processWalkthrough: { ...s.processWalkthrough, isPlaying: false, isPaused: true },
       robots: s.robots.map((r) =>
         r.id === s.activeRobotId
-          ? { ...r, speedMs: 0, state: 'idle', armPhase: 'idle', movementStatus: 'Emergency Stopped' }
+          ? {
+              ...r,
+              speedMs: 0,
+              state: 'idle',
+              armPhase: 'idle',
+              manualOverrideActive: false,
+              moveTarget: null,
+              pickingSequenceActive: false,
+              pickingSequencePaused: false,
+              pickingStepProgress: 0,
+              movementStatus: 'Emergency Stopped',
+            }
           : r
       ),
     }));
-    get().pushNotification('Emergency Stop', 'Robot movement & automated steps halted', 'info');
+    get().pushNotification('Emergency Stop', 'Robot movement & picking sequence halted', 'info');
+  },
+
+  startPlantScanning: (plantId) => {
+    const state = get();
+    const targetId = plantId ?? state.selectedPlantId;
+    const plant = state.plants.find((pl) => pl.id === targetId);
+    if (!plant) return;
+    const bestBoll = plant.bolls.find((b) => b.eligible) ?? plant.bolls[0] ?? null;
+    set((s) => ({
+      selectedPlantId: plant.id,
+      selectedBollId: bestBoll?.id ?? null,
+      plants: s.plants.map((pl) =>
+        pl.id === plant.id ? { ...pl, lastScannedAt: new Date().toTimeString().slice(0, 8) } : pl
+      ),
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              state: 'scanning_plant',
+              targetPlantId: plant.id,
+              targetBollId: bestBoll?.id ?? null,
+              armPhase: 'scanning',
+              manualOverrideActive: false,
+              movementStatus: `Scanned ${plant.bolls.length} Bolls · ${plant.openBolls} Mature`,
+            }
+          : r
+      ),
+    }));
+    get().pushNotification(
+      'AI Canopy Scan Complete',
+      `Detected ${plant.bolls.length} bolls on ${plant.id.slice(-5).toUpperCase()}; best target: ${bestBoll?.id ?? 'None'}`,
+      'success'
+    );
+  },
+
+  pickSelectedBoll: () => {
+    const state = get();
+    const plant = state.plants.find((pl) => pl.id === state.selectedPlantId);
+    if (!plant) {
+      get().pushNotification('No Plant Selected', 'Select a cotton plant first', 'info');
+      return;
+    }
+    const boll =
+      plant.bolls.find((b) => b.id === state.selectedBollId) ??
+      plant.bolls.find((b) => b.eligible);
+    if (!boll) {
+      get().pushNotification('No Boll Available', 'Selected plant has no inspectable bolls', 'info');
+      return;
+    }
+    if (!boll.eligible) {
+      get().pushNotification(`Boll Rejected (${boll.id})`, boll.reason, 'info');
+      return;
+    }
+    set((s) => ({
+      selectedBollId: boll.id,
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              targetPlantId: plant.id,
+              targetBollId: boll.id,
+              manualOverrideActive: false,
+              pickingSequenceActive: true,
+              pickingSequencePaused: false,
+              pickingStepProgress: 0,
+              state: 'navigating',
+              movementStatus: `Initiating Selective Pick (${boll.id})`,
+            }
+          : r
+      ),
+    }));
+    get().pushNotification('Selective Picking Sequence Started', `Approaching ${boll.id} for 7-step arm harvest`, 'success');
+  },
+
+  pauseRobotPicking: () =>
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? { ...r, pickingSequencePaused: true, speedMs: 0, movementStatus: 'Picking Sequence Paused' }
+          : r
+      ),
+    })),
+
+  resumeRobotPicking: () =>
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? { ...r, pickingSequencePaused: false, movementStatus: 'Resuming Picking Sequence' }
+          : r
+      ),
+    })),
+
+  stopRobotPicking: () =>
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        r.id === s.activeRobotId
+          ? {
+              ...r,
+              pickingSequenceActive: false,
+              pickingSequencePaused: false,
+              pickingStepProgress: 0,
+              armPhase: 'idle',
+              armYawRad: 0,
+              armExtensionPct: 0,
+              armHeight: 0.5,
+              gripperOpenPct: 0.5,
+              state: 'idle',
+              speedMs: 0,
+              movementStatus: 'Picking Sequence Stopped',
+            }
+          : r
+      ),
+    })),
+
+  resetRobotPicking: () => {
+    set((s) => ({
+      robots: s.robots.map((r) => {
+        const init = INITIAL_ROBOTS.find((ir) => ir.id === r.id);
+        return r.id === s.activeRobotId && init
+          ? { ...init, targetPlantId: s.selectedPlantId }
+          : r;
+      }),
+    }));
+    get().pushNotification('Rover Reset', 'Restored active rover to starting pose', 'info');
   },
 
   adjustRobotArm: (delta) => {
@@ -578,11 +871,34 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       return;
     }
 
+    const pickedBoll =
+      chosenPlant.bolls.find((b) => b.id === state.selectedBollId && b.eligible) ??
+      chosenPlant.bolls.find((b) => b.eligible);
+
     set((s) => ({
       selectedPlantId: chosenPlant!.id,
+      selectedBollId: pickedBoll?.id ?? s.selectedBollId,
       plants: s.plants.map((pl) =>
         pl.id === chosenPlant!.id
-          ? { ...pl, openBolls: pl.openBolls - 1, pickedBolls: pl.pickedBolls + 1 }
+          ? {
+              ...pl,
+              openBolls: Math.max(0, pl.openBolls - 1),
+              pickedBolls: pl.pickedBolls + 1,
+              driedBolls: pl.driedBolls + 1,
+              bolls: pickedBoll
+                ? pl.bolls.map((b) =>
+                    b.id === pickedBoll.id
+                      ? {
+                          ...b,
+                          category: 'empty_harvested' as const,
+                          eligible: false,
+                          estimatedQuality: 'Harvested' as const,
+                          reason: 'Harvested by manual pick — empty carpel shell scar remaining.',
+                        }
+                      : b
+                  )
+                : pl.bolls,
+            }
           : pl
       ),
       robots: s.robots.map((r) =>
@@ -590,10 +906,13 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
           ? {
               ...r,
               armHeight: 0.3,
+              armExtensionPct: 0.85,
+              gripperOpenPct: 0.08,
               armPhase: 'gripping',
               gripperHoldingBoll: true,
               targetPlantId: chosenPlant!.id,
-              movementStatus: `Picked Boll from ${chosenPlant!.id.slice(-5)}`,
+              targetBollId: pickedBoll?.id ?? null,
+              movementStatus: `Gripped ${pickedBoll?.id ?? chosenPlant!.id.slice(-5)}`,
             }
           : r
       ),
@@ -645,10 +964,22 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     get().pushNotification('Cotton Collected', '+4.2 kg transferred into collection hopper', 'success');
   },
 
-  playProcess: () =>
+  playProcess: () => {
+    const state = get();
+    const meta = BOLL_PROCESS_STAGES[state.processWalkthrough.stageIndex];
     set((s) => ({
-      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false },
-    })),
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false, isActive: true },
+    }));
+    if (meta && state.processWalkthrough.followCamera !== false) {
+      set({
+        cameraFocusRequest: {
+          position: meta.focusPosition,
+          target: meta.focusTarget,
+          nonce: Date.now() + Math.random(),
+        },
+      });
+    }
+  },
 
   pauseProcess: () =>
     set((s) => ({
@@ -657,55 +988,89 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
 
   resumeProcess: () =>
     set((s) => ({
-      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false },
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: true, isPaused: false, isActive: true },
     })),
 
-  nextProcessStep: () =>
-    set((s) => {
-      const nextIdx = Math.min(8, s.processWalkthrough.stageIndex + 1);
-      return {
-        processWalkthrough: {
-          ...s.processWalkthrough,
-          stageIndex: nextIdx,
-          stageProgressPct: 0,
-          isPlaying: false,
-          isPaused: false,
-          subActionLabel: `Step ${nextIdx + 1}/9 Ready for Inspection`,
-        },
-      };
-    }),
-
-  prevProcessStep: () =>
-    set((s) => {
-      const prevIdx = Math.max(0, s.processWalkthrough.stageIndex - 1);
-      return {
-        processWalkthrough: {
-          ...s.processWalkthrough,
-          stageIndex: prevIdx,
-          stageProgressPct: 0,
-          isPlaying: false,
-          isPaused: false,
-          subActionLabel: `Step ${prevIdx + 1}/9 Ready for Inspection`,
-        },
-      };
-    }),
-
-  restartProcess: () =>
-    set({
-      processWalkthrough: { ...INITIAL_PROCESS_WALKTHROUGH, isPlaying: false, isPaused: false },
-    }),
-
-  setProcessStage: (stageIndex) =>
+  nextProcessStep: () => {
+    const state = get();
+    const nextIdx = Math.min(BOLL_PROCESS_STAGES.length - 1, state.processWalkthrough.stageIndex + 1);
+    const meta = BOLL_PROCESS_STAGES[nextIdx];
     set((s) => ({
       processWalkthrough: {
         ...s.processWalkthrough,
-        stageIndex: Math.min(8, Math.max(0, stageIndex)),
+        stageIndex: nextIdx,
         stageProgressPct: 0,
+        isActive: true,
         isPlaying: false,
         isPaused: false,
-        subActionLabel: `Inspecting Stage ${stageIndex + 1}/9`,
+        subActionLabel: meta?.guideWhatHappens ?? `Step ${nextIdx + 1}/${BOLL_PROCESS_STAGES.length} Ready`,
       },
-    })),
+      cameraFocusRequest:
+        meta && s.processWalkthrough.followCamera !== false
+          ? { position: meta.focusPosition, target: meta.focusTarget, nonce: Date.now() + Math.random() }
+          : s.cameraFocusRequest,
+    }));
+  },
+
+  prevProcessStep: () => {
+    const state = get();
+    const prevIdx = Math.max(0, state.processWalkthrough.stageIndex - 1);
+    const meta = BOLL_PROCESS_STAGES[prevIdx];
+    set((s) => ({
+      processWalkthrough: {
+        ...s.processWalkthrough,
+        stageIndex: prevIdx,
+        stageProgressPct: 0,
+        isActive: true,
+        isPlaying: false,
+        isPaused: false,
+        subActionLabel: meta?.guideWhatHappens ?? `Step ${prevIdx + 1}/${BOLL_PROCESS_STAGES.length} Ready`,
+      },
+      cameraFocusRequest:
+        meta && s.processWalkthrough.followCamera !== false
+          ? { position: meta.focusPosition, target: meta.focusTarget, nonce: Date.now() + Math.random() }
+          : s.cameraFocusRequest,
+    }));
+  },
+
+  skipProcessStep: () => get().nextProcessStep(),
+
+  restartProcess: () => {
+    const meta = BOLL_PROCESS_STAGES[0];
+    set({
+      processWalkthrough: { ...INITIAL_PROCESS_WALKTHROUGH, isPlaying: false, isPaused: false, isActive: true },
+      cameraFocusRequest: meta
+        ? { position: meta.focusPosition, target: meta.focusTarget, nonce: Date.now() + Math.random() }
+        : null,
+    });
+  },
+
+  exitWalkthrough: () => {
+    set((s) => ({
+      processWalkthrough: { ...s.processWalkthrough, isPlaying: false, isPaused: false, isActive: false },
+    }));
+    get().setCameraPreset('isometric');
+  },
+
+  setProcessStage: (stageIndex) => {
+    const clamped = Math.min(BOLL_PROCESS_STAGES.length - 1, Math.max(0, stageIndex));
+    const meta = BOLL_PROCESS_STAGES[clamped];
+    set((s) => ({
+      processWalkthrough: {
+        ...s.processWalkthrough,
+        stageIndex: clamped,
+        stageProgressPct: 0,
+        isActive: true,
+        isPlaying: false,
+        isPaused: false,
+        subActionLabel: meta?.guideWhatHappens ?? `Inspecting Step ${clamped + 1}`,
+      },
+      cameraFocusRequest:
+        meta && s.processWalkthrough.followCamera !== false
+          ? { position: meta.focusPosition, target: meta.focusTarget, nonce: Date.now() + Math.random() }
+          : s.cameraFocusRequest,
+    }));
+  },
 
   setProcessSpeed: (speedMultiplier) =>
     set((s) => ({
@@ -713,6 +1078,11 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         ...s.processWalkthrough,
         speedMultiplier,
       },
+    })),
+
+  setWalkthroughFollowCamera: (follow) =>
+    set((s) => ({
+      processWalkthrough: { ...s.processWalkthrough, followCamera: follow },
     })),
 
   pushNotification: (title, detail, tone = 'success') => {
@@ -760,23 +1130,45 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       robots: state.robots.map((r) => {
         if (r.id !== robotId) return r;
         if (action === 'charge') {
-          return { ...r, state: 'charging', speedMs: 0, currentTaskLabel: 'Docked at Solar Bay' };
+          return {
+            ...r,
+            manualOverrideActive: false,
+            pickingSequenceActive: false,
+            moveTarget: [-21.5, 0, -11],
+            state: 'returning_to_charge',
+            speedMs: 2.6,
+            currentTaskLabel: 'Returning to Solar Bay',
+            movementStatus: 'Driving to Charger',
+          };
         }
         if (action === 'pause') {
-          return { ...r, state: 'idle', speedMs: 0, currentTaskLabel: 'Paused by Operator' };
+          return {
+            ...r,
+            state: 'idle',
+            speedMs: 0,
+            manualOverrideActive: false,
+            pickingSequenceActive: false,
+            movementStatus: 'Paused by Operator',
+            currentTaskLabel: 'Paused by Operator',
+          };
         }
         if (action === 'offload') {
           return {
             ...r,
+            manualOverrideActive: false,
+            pickingSequenceActive: false,
             state: 'returning_to_hub',
             speedMs: 2.8,
             currentTaskLabel: 'Returning to Collection Hub for Weighing',
+            movementStatus: 'Returning to Hub',
           };
         }
         return {
           ...r,
-          state: r.role === 'harvester' ? 'navigating' : r.role === 'weeder' ? 'patrolling' : 'active',
-          speedMs: r.role === 'weeder' ? 1.45 : 1.15,
+          manualOverrideActive: false,
+          state: 'patrolling',
+          speedMs: r.role === 'weeder' ? 1.45 : 1.25,
+          movementStatus: 'Autonomous Patrol Active',
         };
       }),
     }));
@@ -928,22 +1320,174 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   },
 
   toggleSorting: () => {
-    const next = !get().processing.sortingActive;
+    const status = get().processing.processingStatus;
+    if (status === 'running') {
+      get().pauseFactoryProcessing();
+    } else if (status === 'paused') {
+      get().resumeFactoryProcessing();
+    } else {
+      get().startFactoryProcessing();
+    }
+  },
+
+  startFactoryProcessing: () => {
     set((state) => ({
       processing: {
         ...state.processing,
-        sortingActive: next,
+        sortingActive: true,
+        processingStatus: 'running',
         stations: state.processing.stations.map((st) => ({
           ...st,
-          operationalState: next ? 'running' : 'paused',
+          operationalState: 'running',
         })),
       },
     }));
     get().pushNotification(
-      next ? 'Sorting & Processing Active' : 'Sorting & Processing Paused',
-      next ? 'Conveyor inspection and ginning line running' : 'Conveyor line paused',
-      'info'
+      'Processing Line Started',
+      '8-stage cotton cleaning, conditioning, ginning & baling active',
+      'success'
     );
+  },
+
+  pauseFactoryProcessing: () => {
+    set((state) => ({
+      processing: {
+        ...state.processing,
+        sortingActive: false,
+        processingStatus: 'paused',
+        stations: state.processing.stations.map((st) => ({
+          ...st,
+          operationalState: 'paused',
+        })),
+      },
+    }));
+    get().pushNotification('Processing Line Paused', 'All 8 stations holding material state', 'info');
+  },
+
+  resumeFactoryProcessing: () => {
+    set((state) => ({
+      processing: {
+        ...state.processing,
+        sortingActive: true,
+        processingStatus: 'running',
+        stations: state.processing.stations.map((st) => ({
+          ...st,
+          operationalState: 'running',
+        })),
+      },
+    }));
+    get().pushNotification('Processing Line Resumed', 'Resumed 8-stage cotton processing line', 'success');
+  },
+
+  stopFactoryProcessing: () => {
+    set((state) => ({
+      processing: {
+        ...state.processing,
+        sortingActive: false,
+        processingStatus: 'stopped',
+        stageProgressPct: 0,
+        stations: state.processing.stations.map((st) => ({
+          ...st,
+          operationalState: 'stopped',
+        })),
+      },
+    }));
+    get().pushNotification('Processing Line Stopped', 'Conveyors & machinery halted safely', 'info');
+  },
+
+  resetFactoryProcessing: () => {
+    set(() => ({
+      processing: structuredClone(INITIAL_PROCESSING_STATE),
+      selectedEntity: { type: 'processing_station', id: 'hopper' },
+    }));
+    get().pushNotification('Processing Line Reset', 'All 8 factory stations restored to Stage 1 idle', 'info');
+  },
+
+  nextFactoryStage: () => {
+    const state = get();
+    const nextIdx = Math.min(state.processing.stations.length - 1, state.processing.activeStageIndex + 1);
+    const nextStation = state.processing.stations[nextIdx];
+    if (!nextStation) return;
+    set((s) => ({
+      processing: {
+        ...s.processing,
+        activeStageIndex: nextIdx,
+        stageProgressPct: 18,
+        selectedStationId: nextStation.id,
+      },
+      selectedEntity: { type: 'processing_station', id: nextStation.id },
+    }));
+  },
+
+  prevFactoryStage: () => {
+    const state = get();
+    const prevIdx = Math.max(0, state.processing.activeStageIndex - 1);
+    const prevStation = state.processing.stations[prevIdx];
+    if (!prevStation) return;
+    set((s) => ({
+      processing: {
+        ...s.processing,
+        activeStageIndex: prevIdx,
+        stageProgressPct: 18,
+        selectedStationId: prevStation.id,
+      },
+      selectedEntity: { type: 'processing_station', id: prevStation.id },
+    }));
+  },
+
+  setFactoryStage: (stageIndex) => {
+    const state = get();
+    const clamped = Math.max(0, Math.min(state.processing.stations.length - 1, stageIndex));
+    const st = state.processing.stations[clamped];
+    if (!st) return;
+    set((s) => ({
+      processing: {
+        ...s.processing,
+        activeStageIndex: clamped,
+        stageProgressPct: 15,
+        selectedStationId: st.id,
+      },
+      selectedEntity: { type: 'processing_station', id: st.id },
+    }));
+  },
+
+  startSelectedMachine: (stationId) => {
+    set((state) => {
+      const idx = state.processing.stations.findIndex((st) => st.id === stationId);
+      return {
+        processing: {
+          ...state.processing,
+          selectedStationId: stationId,
+          activeStageIndex: idx >= 0 ? idx : state.processing.activeStageIndex,
+          stations: state.processing.stations.map((st) =>
+            st.id === stationId ? { ...st, operationalState: 'running' } : st
+          ),
+        },
+      };
+    });
+    get().pushNotification('Machine Started', `Station ${stationId.replace('_', ' ')} running`, 'success');
+  },
+
+  stopSelectedMachine: (stationId) => {
+    set((state) => {
+      const nextStations = state.processing.stations.map((st) =>
+        st.id === stationId ? { ...st, operationalState: 'stopped' as const } : st
+      );
+      const anyRunning = nextStations.some((st) => st.operationalState === 'running');
+      return {
+        processing: {
+          ...state.processing,
+          sortingActive: anyRunning ? state.processing.sortingActive : false,
+          processingStatus: anyRunning ? state.processing.processingStatus : 'stopped',
+          stations: nextStations,
+        },
+      };
+    });
+    get().pushNotification('Machine Stopped', `Station ${stationId.replace('_', ' ')} stopped`, 'info');
+  },
+
+  selectProcessingStation: (stationId, focusCamera = false) => {
+    get().selectEntity({ type: 'processing_station', id: stationId }, focusCamera);
   },
 
   collectAndCompostHealthyResidue: () => {

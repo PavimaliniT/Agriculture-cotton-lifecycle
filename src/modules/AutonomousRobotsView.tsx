@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BatteryCharging, Bot, Eye, PackagePlus, Pause, Play, Send, Zap } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
+import { BollSelectionPanel } from '../components/robots/BollSelectionPanel';
 import { ManualRobotControlPanel } from '../components/robots/ManualRobotControlPanel';
 import { GlassCard } from '../components/ui/GlassCard';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -26,6 +27,7 @@ export const AutonomousRobotsView: React.FC = () => {
         icon={<Bot className="h-4 w-4" />}
       />
 
+      <BollSelectionPanel />
       <ManualRobotControlPanel />
 
       <GlassCard className="p-3.5">

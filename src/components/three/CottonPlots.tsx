@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GROWTH_STAGE_META } from '../../config/sceneConfig';
 import { useEnvirobotStore } from '../../store/useEnvirobotStore';
 import { CottonPlot } from '../../types';
+import { CottonInstancedField } from './CottonInstancedField';
 import { CottonPlant } from './CottonPlant';
 import { getSoilTexture } from './proceduralTextures';
 
@@ -15,8 +16,10 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const [hovered, setHovered] = useState(false);
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectedPlantId = useEnvirobotStore((s) => s.selectedPlantId);
+  const selectedBollId = useEnvirobotStore((s) => s.selectedBollId);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const selectPlant = useEnvirobotStore((s) => s.selectPlant);
+  const selectBoll = useEnvirobotStore((s) => s.selectBoll);
   const activeLayers = useEnvirobotStore((s) => s.activeLayers);
   const allPlants = useEnvirobotStore((s) => s.plants);
   const robots = useEnvirobotStore((s) => s.robots);
@@ -41,6 +44,12 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
   const stageMeta = GROWTH_STAGE_META[plot.growthStage];
   const [width, depth] = plot.size;
   const soilTexture = useMemo(() => getSoilTexture(), []);
+  const borderEdgesGeo = useMemo(() => {
+    const box = new THREE.BoxGeometry(width + 0.16, 0.06, depth + 0.16);
+    const edges = new THREE.EdgesGeometry(box);
+    box.dispose();
+    return edges;
+  }, [width, depth]);
 
   // Natural sunlit agricultural soil colors
   const soilColor = useMemo(() => {
@@ -145,28 +154,51 @@ const SinglePlot: React.FC<SinglePlotProps> = ({ plot }) => {
 
       {/* Farm Plot Boundaries (Toggled via plotBoundaries OR selection) */}
       {(isSelected || hovered || activeLayers.plotBoundaries) && (
-        <lineSegments position={[0, 0.16, 0]}>
-          <edgesGeometry args={[new THREE.BoxGeometry(width + 0.16, 0.06, depth + 0.16)]} />
+        <lineSegments position={[0, 0.16, 0]} geometry={borderEdgesGeo}>
           <lineBasicMaterial
             color={isSelected ? '#15803d' : hovered ? '#0284c7' : '#334155'}
           />
         </lineSegments>
       )}
 
-      {/* Synchronized Plant-Level 3D Cotton Plants */}
-      {plotPlants.map((plant) => (
-        <CottonPlant
-          key={plant.id}
-          plant={plant}
-          isSelected={selectedEntity?.type === 'plant' && selectedPlantId === plant.id}
-          isTargetedByRobot={targetedPlantIds.has(plant.id)}
-          highlightTargetBoll={
-            processWalkthrough.stageIndex === 0 && targetedPlantIds.has(plant.id)
-          }
-          showStressPin={activeLayers.stressOverlay || plot.status !== 'optimal'}
-          onSelect={() => selectPlant(plant.id)}
-        />
-      ))}
+      {/* Instanced Batch Rendering for Background Cotton Plants + Full-Detail Selected/Targeted Plants */}
+      <CottonInstancedField
+        plot={plot}
+        plants={plotPlants.filter(
+          (pl) =>
+            !pl.isDeadPlant &&
+            !(selectedEntity?.type === 'plant' && selectedPlantId === pl.id) &&
+            !targetedPlantIds.has(pl.id)
+        )}
+        onSelectPlant={(plantId) => selectPlant(plantId)}
+      />
+
+      {plotPlants
+        .filter(
+          (pl) =>
+            pl.isDeadPlant ||
+            (selectedEntity?.type === 'plant' && selectedPlantId === pl.id) ||
+            targetedPlantIds.has(pl.id)
+        )
+        .map((plant) => (
+          <CottonPlant
+            key={plant.id}
+            plant={plant}
+            isSelected={selectedEntity?.type === 'plant' && selectedPlantId === plant.id}
+            isTargetedByRobot={targetedPlantIds.has(plant.id)}
+            highlightTargetBoll={
+              (processWalkthrough.stageIndex === 2 || processWalkthrough.stageIndex === 3) &&
+              targetedPlantIds.has(plant.id)
+            }
+            selectedBollId={selectedPlantId === plant.id ? selectedBollId : null}
+            showStressPin={activeLayers.stressOverlay || plot.status !== 'optimal'}
+            onSelect={() => selectPlant(plant.id)}
+            onSelectBoll={(bollId) => {
+              selectPlant(plant.id);
+              selectBoll(bollId);
+            }}
+          />
+        ))}
 
       {/* Floating Daytime Telemetry Label */}
       {activeLayers.hudMarkers && (

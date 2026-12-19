@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Factory,
   Info,
@@ -9,8 +11,10 @@ import {
   Recycle,
   RotateCcw,
   ShieldAlert,
+  Square,
 } from 'lucide-react';
 import { useEnvirobotStore } from '../store/useEnvirobotStore';
+import { MachineCutawayInspector } from '../components/process/MachineCutawayInspector';
 import { ProcessWalkthroughPanel } from '../components/process/ProcessWalkthroughPanel';
 import { GlassCard } from '../components/ui/GlassCard';
 import { MetricTile } from '../components/ui/MetricTile';
@@ -21,17 +25,29 @@ export const ProcessingFacilityView: React.FC = () => {
   const processing = useEnvirobotStore((s) => s.processing);
   const plants = useEnvirobotStore((s) => s.plants);
   const lots = useEnvirobotStore((s) => s.traceabilityLots);
-  const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
-  const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const selectPlant = useEnvirobotStore((s) => s.selectPlant);
   const setCameraPreset = useEnvirobotStore((s) => s.setCameraPreset);
-  const toggleHarvesting = useEnvirobotStore((s) => s.toggleHarvesting);
-  const toggleSorting = useEnvirobotStore((s) => s.toggleSorting);
+
+  const startFactoryProcessing = useEnvirobotStore((s) => s.startFactoryProcessing);
+  const pauseFactoryProcessing = useEnvirobotStore((s) => s.pauseFactoryProcessing);
+  const resumeFactoryProcessing = useEnvirobotStore((s) => s.resumeFactoryProcessing);
+  const stopFactoryProcessing = useEnvirobotStore((s) => s.stopFactoryProcessing);
+  const resetFactoryProcessing = useEnvirobotStore((s) => s.resetFactoryProcessing);
+  const nextFactoryStage = useEnvirobotStore((s) => s.nextFactoryStage);
+  const prevFactoryStage = useEnvirobotStore((s) => s.prevFactoryStage);
+  const startSelectedMachine = useEnvirobotStore((s) => s.startSelectedMachine);
+  const stopSelectedMachine = useEnvirobotStore((s) => s.stopSelectedMachine);
+  const selectProcessingStation = useEnvirobotStore((s) => s.selectProcessingStation);
+
   const collectAndCompostHealthyResidue = useEnvirobotStore(
     (s) => s.collectAndCompostHealthyResidue
   );
   const segregateDiseasedResidue = useEnvirobotStore((s) => s.segregateDiseasedResidue);
-  const resetSimulation = useEnvirobotStore((s) => s.resetSimulation);
+
+  const selectedStation =
+    processing.stations.find((st) => st.id === processing.selectedStationId) ??
+    processing.stations[processing.activeStageIndex] ??
+    processing.stations[0];
 
   const deadPlants = plants.filter((p) => p.isDeadPlant);
   const totalProcessedKg = Math.max(1, processing.hopperInputKg);
@@ -43,30 +59,30 @@ export const ProcessingFacilityView: React.FC = () => {
   const sb = processing.sortingBreakdown;
   const sortingCategories = [
     {
-      label: 'Clean Mature Cotton',
+      label: 'Clean Cotton Accepted (Pre + Fine Cleaned)',
       kg: sb.cleanMatureKg,
-      status: 'Accepted → Ginning',
+      status: 'Sent to Conditioner & Gin',
       barColor: 'bg-emerald-600',
       badgeTone: 'emerald' as const,
     },
     {
-      label: 'Discoloured / Damaged Cotton',
+      label: 'Lint Cleaner Motes & Rejected Fiber',
       kg: sb.discolouredDamagedKg,
-      status: 'Rejected (Camera Gate)',
+      status: 'Waste Bin C',
       barColor: 'bg-amber-500',
       badgeTone: 'amber' as const,
     },
     {
-      label: 'Cotton with Foreign Material',
+      label: 'Coarse Stems, Hulls & Leaves (Pre-Cleaner)',
       kg: sb.foreignMaterialKg,
-      status: 'Separated → Debris Bin',
+      status: 'Waste Bin A',
       barColor: 'bg-rose-500',
       badgeTone: 'rose' as const,
     },
     {
-      label: 'Dry Plant Debris',
+      label: 'Fine Leaf Flecks & Soil Dust (Fine Cleaner)',
       kg: sb.dryPlantDebrisKg,
-      status: 'Separated → Air Cleaner',
+      status: 'Waste Bin B',
       barColor: 'bg-stone-500',
       badgeTone: 'slate' as const,
     },
@@ -79,11 +95,13 @@ export const ProcessingFacilityView: React.FC = () => {
     },
   ];
 
+  const lineStatus = processing.processingStatus;
+
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Autonomous Harvesting, Sorting & Waste Processing"
-        subtitle="9-stage boll-to-bale walkthrough, 7-station ginning facility & dead-plant residue segregation"
+        title="8-Stage Cotton Cleaning & Processing Factory"
+        subtitle="Hopper feed, coarse & fine cleaning, conditioning, cutaway ginning, lint cleaning, baling & storage"
         icon={<Factory className="h-4 w-4" />}
         actions={
           <button
@@ -91,88 +109,182 @@ export const ProcessingFacilityView: React.FC = () => {
             onClick={() => setCameraPreset('processing_plant')}
             className="flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
           >
-            <Eye className="h-3.5 w-3.5" /> Focus 3D Plant
+            <Eye className="h-3.5 w-3.5" /> Focus Factory Line
           </button>
         }
       />
 
-      <ProcessWalkthroughPanel />
-
-      {/* Interactive Controls Bar */}
-      <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleHarvesting}
-            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-              processing.harvestingActive
-                ? 'border-emerald-700 bg-emerald-700 text-white'
-                : 'border-amber-300 bg-amber-50 text-amber-900'
-            }`}
-          >
-            {processing.harvestingActive ? (
-              <Pause className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5" />
-            )}
-            {processing.harvestingActive ? 'Pause Harvesting' : 'Start Harvesting'}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleSorting}
-            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-              processing.sortingActive
-                ? 'border-sky-700 bg-sky-700 text-white'
-                : 'border-amber-300 bg-amber-50 text-amber-900'
-            }`}
-          >
-            {processing.sortingActive ? (
-              <Pause className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5" />
-            )}
-            {processing.sortingActive ? 'Pause Sorting Line' : 'Start Sorting Line'}
-          </button>
+      {/* Global Processing Line Controls (Never auto-starts) */}
+      <GlassCard className="p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-800">
+            Factory Production Line Controls
+          </div>
+          <StatusBadge
+            label={`LINE ${lineStatus.toUpperCase()} · STAGE ${processing.activeStageIndex + 1}/8`}
+            tone={lineStatus === 'running' ? 'emerald' : lineStatus === 'paused' ? 'amber' : 'slate'}
+            pulse={lineStatus === 'running'}
+          />
         </div>
 
-        <button
-          type="button"
-          onClick={resetSimulation}
-          className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500"
-        >
-          <RotateCcw className="h-3.5 w-3.5" /> Reset Demo
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(lineStatus === 'idle' || lineStatus === 'stopped') && (
+            <button
+              type="button"
+              onClick={startFactoryProcessing}
+              className="flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <Play className="h-3.5 w-3.5" /> Start Processing
+            </button>
+          )}
+          {lineStatus === 'running' && (
+            <button
+              type="button"
+              onClick={pauseFactoryProcessing}
+              className="flex items-center gap-1 rounded-lg border border-amber-500 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600"
+            >
+              <Pause className="h-3.5 w-3.5" /> Pause
+            </button>
+          )}
+          {lineStatus === 'paused' && (
+            <button
+              type="button"
+              onClick={resumeFactoryProcessing}
+              className="flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <Play className="h-3.5 w-3.5" /> Resume
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={stopFactoryProcessing}
+            className="flex items-center gap-1 rounded-lg border border-rose-600 bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            <Square className="h-3.5 w-3.5" /> Stop
+          </button>
+
+          <button
+            type="button"
+            onClick={prevFactoryStage}
+            disabled={processing.activeStageIndex === 0}
+            className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-500 disabled:opacity-45"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Prev Stage
+          </button>
+
+          <button
+            type="button"
+            onClick={nextFactoryStage}
+            disabled={processing.activeStageIndex >= processing.stations.length - 1}
+            className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-500 disabled:opacity-45"
+          >
+            Next Stage <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={resetFactoryProcessing}
+            className="ml-auto flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Line
+          </button>
+        </div>
       </GlassCard>
 
-      {/* Simulation Disclosure */}
-      <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-slate-700">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700" />
-        <span>
-          Mass-balance quantities and optical sorting classifications are simulated deterministically
-          for demonstration; real hardware sensors and ginning scales are not connected.
-        </span>
-      </div>
+      {/* Enlarged Cutaway Inspection & Live Station Telemetry */}
+      {selectedStation && (
+        <MachineCutawayInspector
+          station={selectedStation}
+          processing={processing}
+          onStartMachine={startSelectedMachine}
+          onStopMachine={stopSelectedMachine}
+          onInspectIn3D={(id) => selectProcessingStation(id, true)}
+        />
+      )}
+
+      {/* 8-Stage Station Selector Grid */}
+      <GlassCard className="p-3.5">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+            8 Processing Stations (Click to Select &amp; Inspect Machine)
+          </h3>
+          <span className="font-mono text-[10px] text-slate-500">
+            All quantities simulated
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {processing.stations.map((st, idx) => {
+            const isSel = processing.selectedStationId === st.id;
+            const isActiveStage = processing.activeStageIndex === idx;
+            const running =
+              lineStatus === 'running' || st.operationalState === 'running';
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => selectProcessingStation(st.id, false)}
+                className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-left transition ${
+                  isSel || isActiveStage
+                    ? 'border-emerald-700 bg-emerald-50 shadow-sm'
+                    : 'border-slate-200 bg-slate-50/70 hover:border-emerald-400 hover:bg-white'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-700 font-mono text-[10px] font-bold text-white">
+                      {st.stationNumber}
+                    </span>
+                    <span className="truncate text-xs font-bold text-slate-900">
+                      {st.machineTitle}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-600">{st.description}</p>
+                  <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-slate-500">
+                    <span>In: {st.inputKg.toFixed(0)} kg</span>
+                    <span>Out: {st.outputKg.toFixed(0)} kg</span>
+                    {st.impuritiesRemovedKg > 0 && (
+                      <span className="text-amber-700">
+                        -{st.impuritiesRemovedKg.toFixed(1)} kg waste
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right font-mono text-[10px]">
+                  <span
+                    className={`inline-block rounded-full px-1.5 py-0.5 font-semibold ${
+                      running ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {running ? 'RUN' : st.operationalState.toUpperCase()}
+                  </span>
+                  <div className="mt-1 text-sky-700">{st.moisturePct}% MC</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </GlassCard>
 
       {/* Processing Analytics Metrics */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <MetricTile
-          label="Total Harvested"
-          value={processing.totalHarvestedKg.toFixed(0)}
+          label="Raw Intake (Hopper)"
+          value={processing.hopperInputKg.toFixed(0)}
           unit="kg"
-          delta="Hopper Intake Synced"
+          delta="Stage 1 Feeding"
           deltaTone="positive"
           accentColor="emerald"
         />
         <MetricTile
-          label="Accepted / Rejected"
+          label="Clean / Impurities"
           value={processing.acceptedCottonKg.toFixed(0)}
-          unit={`/ ${processing.rejectedCottonKg.toFixed(0)} kg`}
-          delta={`Debris Sep: ${processing.foreignMaterialSeparatedKg.toFixed(0)} kg`}
+          unit={`/ ${processing.foreignMaterialSeparatedKg.toFixed(0)} kg`}
+          delta="Coarse + Fine Trash Sep"
           accentColor="cyan"
         />
         <MetricTile
-          label="Lint & Seeds"
+          label="Ginned Lint & Seeds"
           value={processing.lintProducedKg.toFixed(0)}
           unit="kg lint"
           delta={`Seeds: ${processing.seedsRecoveredKg.toFixed(0)} kg`}
@@ -183,73 +295,20 @@ export const ProcessingFacilityView: React.FC = () => {
           label="Processing Eff."
           value={processingEfficiencyPct}
           unit="%"
-          delta={`${processing.balesFormedCount} Bales · ${(
-            processing.compostedResidueKg + processing.segregatedDiseasedKg
-          ).toFixed(1)} kg Residue`}
+          delta={`${processing.balesFormedCount} Bales @ ${processing.finishedBaleWeightKg.toFixed(1)} kg`}
           deltaTone="positive"
           accentColor="emerald"
         />
       </div>
 
-      {/* 7-Station Processing Facility Pipeline */}
+      {/* 5-Category Separation Breakdown */}
       <GlassCard className="p-3.5">
         <div className="mb-2.5 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-            7-Station Processing Facility (Click Station to Inspect in 3D)
-          </h3>
-          <StatusBadge
-            label={processing.sortingActive ? 'CONVEYOR RUNNING' : 'LINE PAUSED'}
-            tone={processing.sortingActive ? 'emerald' : 'amber'}
-            pulse={processing.sortingActive}
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {processing.stations.map((st, idx) => {
-            const isSel =
-              selectedEntity?.type === 'processing_station' && selectedEntity.id === st.id;
-            return (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => selectEntity({ type: 'processing_station', id: st.id })}
-                className={`flex items-start justify-between gap-2 rounded-lg border p-2.5 text-left transition ${
-                  isSel
-                    ? 'border-emerald-700 bg-emerald-50 shadow-sm'
-                    : 'border-slate-200 bg-slate-50/70 hover:border-emerald-400 hover:bg-white'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-bold text-emerald-700">
-                      0{idx + 1}
-                    </span>
-                    <span className="truncate text-xs font-bold text-slate-900">{st.name}</span>
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-slate-600">{st.description}</p>
-                  <div className="mt-1 font-mono text-[10px] text-slate-500">
-                    Batch: {st.activeBatchId}
-                  </div>
-                </div>
-                <div className="shrink-0 text-right font-mono text-[11px]">
-                  <div className="font-bold text-emerald-700">
-                    {st.quantityAtStationKg.toFixed(1)} kg
-                  </div>
-                  <div className="text-[10px] text-slate-500">{st.throughputKgHr} kg/h</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </GlassCard>
-
-      {/* 5-Category AI Sorting Classification */}
-      <GlassCard className="p-3.5">
-        <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-            AI Optical Sorting Breakdown (5 Categories)
+            Material Separation &amp; Waste Streams
           </h3>
           <span className="font-mono text-[10px] text-slate-500">
-            Mass-Balanced: {processing.hopperInputKg.toFixed(1)} kg Input
+            Mass-Balanced (Simulated): {processing.hopperInputKg.toFixed(1)} kg
           </span>
         </div>
         <div className="space-y-2">
@@ -274,6 +333,9 @@ export const ProcessingFacilityView: React.FC = () => {
           })}
         </div>
       </GlassCard>
+
+      {/* Guided Field-to-Factory Lifecycle Walkthrough */}
+      <ProcessWalkthroughPanel />
 
       {/* Dead Plant & Agricultural Residue Management */}
       <GlassCard className="p-3.5">
@@ -356,8 +418,13 @@ export const ProcessingFacilityView: React.FC = () => {
 
       {/* Connected Batch Processing Summary */}
       <GlassCard className="p-3.5">
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-800">
-          Batch Processing &amp; Ginning Ledger
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+            Batch Processing &amp; Ginning Ledger
+          </span>
+          <span className="flex items-center gap-1 text-[10px] text-slate-500">
+            <Info className="h-3 w-3 text-sky-700" /> Educational Simulation
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-[11px]">

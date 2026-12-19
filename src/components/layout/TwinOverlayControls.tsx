@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   Camera,
   ChevronDown,
   ChevronUp,
   Compass,
   Layers,
+  MapPin,
   Maximize2,
   Minimize2,
   RotateCcw,
@@ -16,6 +18,7 @@ import {
 import {
   BOLL_PROCESS_STAGES,
   CAMERA_PRESETS,
+  FARM_NAVIGATION_AREAS,
   GROWTH_STAGE_META,
   PLANT_ANOMALY_META,
   TWIN_LAYERS,
@@ -41,6 +44,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
 
   const cameraPreset = useEnvirobotStore((s) => s.cameraPreset);
   const setCameraPreset = useEnvirobotStore((s) => s.setCameraPreset);
+  const navigateToFarmArea = useEnvirobotStore((s) => s.navigateToFarmArea);
   const zoomCamera = useEnvirobotStore((s) => s.zoomCamera);
   const cameraAutoFollow = useEnvirobotStore((s) => s.cameraAutoFollow);
   const setCameraAutoFollow = useEnvirobotStore((s) => s.setCameraAutoFollow);
@@ -50,6 +54,9 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   const setTwinStageExpanded = useEnvirobotStore((s) => s.setTwinStageExpanded);
   const inspectorPanelOpen = useEnvirobotStore((s) => s.inspectorPanelOpen);
   const toggleInspectorPanel = useEnvirobotStore((s) => s.toggleInspectorPanel);
+  const showFpsHud = useEnvirobotStore((s) => s.showFpsHud);
+  const toggleFpsHud = useEnvirobotStore((s) => s.toggleFpsHud);
+  const fpsStats = useEnvirobotStore((s) => s.fpsStats);
 
   const selectedEntity = useEnvirobotStore((s) => s.selectedEntity);
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
@@ -235,28 +242,32 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
       return (
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-emerald-200">{station.name}</span>
+            <span className="font-mono text-xs font-bold text-emerald-200">
+              {station.stationNumber}. {station.machineTitle}
+            </span>
             <button onClick={() => selectEntity(null, false)} className="text-white/70 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-0.5 text-[10px] text-white/80">{station.description}</div>
+          <div className="mt-0.5 text-[10px] text-white/85">{station.explanation}</div>
           <div className="mt-1.5 grid grid-cols-3 gap-1.5 font-mono text-[10px]">
             <div className="rounded-lg bg-black/25 p-1.5">
-              <div className="text-white/60">State</div>
-              <div className="uppercase font-semibold text-emerald-200">
-                {station.operationalState}
+              <div className="text-white/60">In / Out</div>
+              <div className="font-semibold text-emerald-200">
+                {station.inputKg.toFixed(0)}→{station.outputKg.toFixed(0)} kg
               </div>
             </div>
             <div className="rounded-lg bg-black/25 p-1.5">
-              <div className="text-white/60">Qty</div>
-              <div className="font-semibold text-sky-200">
-                {station.quantityAtStationKg.toFixed(1)} kg
+              <div className="text-white/60">Waste</div>
+              <div className="font-semibold text-amber-200">
+                {station.impuritiesRemovedKg.toFixed(1)} kg
               </div>
             </div>
             <div className="rounded-lg bg-black/25 p-1.5">
-              <div className="text-white/60">Rate</div>
-              <div className="font-semibold text-white">{station.throughputKgHr} kg/h</div>
+              <div className="text-white/60">MC / State</div>
+              <div className="uppercase font-semibold text-sky-200">
+                {station.moisturePct}% · {station.operationalState}
+              </div>
             </div>
           </div>
         </div>
@@ -419,11 +430,11 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
   return (
     <>
       {/* Top Floating Camera Presets, Zoom & Layers Bar */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-start justify-between gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/92 p-1 shadow-md backdrop-blur-md">
-          <span className="flex items-center gap-1 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-30 flex flex-wrap items-center justify-between gap-1">
+        <div className="pointer-events-auto flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-xl border border-slate-200 bg-white/92 p-1 shadow-md whitespace-nowrap">
+          <span className="hidden items-center gap-1 px-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:flex">
             <Camera className="h-3 w-3 text-emerald-700" />
-            Camera
+            Cam
           </span>
           {(Object.keys(CAMERA_PRESETS) as CameraPresetId[]).map((presetKey) => {
             const preset = CAMERA_PRESETS[presetKey];
@@ -433,7 +444,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
                 key={presetKey}
                 type="button"
                 onClick={() => setCameraPreset(presetKey)}
-                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium transition ${
                   active
                     ? 'bg-emerald-700 text-white shadow-sm'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -443,11 +454,32 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               </button>
             );
           })}
+
+          <div className="ml-0.5 flex items-center gap-1 border-l border-slate-200 pl-1">
+            <MapPin className="h-3 w-3 text-emerald-700" />
+            <select
+              aria-label="Travel to Farm Zone"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) navigateToFarmArea(e.target.value);
+              }}
+              className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
+            >
+              <option value="" disabled>
+                12 Farm Zones...
+              </option>
+              {FARM_NAVIGATION_AREAS.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1">
           {/* Manual Camera Zoom, Reset & Opt-In Follow */}
-          <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/92 p-1 shadow-md backdrop-blur-md">
+          <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/92 p-0.5 shadow-md">
             <button
               type="button"
               onClick={() => zoomCamera(0.78)}
@@ -486,6 +518,20 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               <span>{cameraAutoFollow ? 'Follow ON' : 'Follow OFF'}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleFpsHud}
+            className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-mono text-[11px] font-semibold shadow-md backdrop-blur-md transition ${
+              showFpsHud
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-slate-200 bg-white/92 text-slate-800 hover:border-emerald-500'
+            }`}
+            title="Toggle FPS & Draw-Call Performance Monitor"
+          >
+            <Activity className="h-3.5 w-3.5" />
+            <span>{showFpsHud ? `${fpsStats.fps} FPS (${fpsStats.frameMs}ms)` : 'FPS'}</span>
+          </button>
 
           <button
             type="button"
@@ -563,7 +609,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
             >
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
               <span>
-                Stage {currentStage.stepNumber}/9 · {currentStage.shortName}
+                Step {currentStage.stepNumber}/{BOLL_PROCESS_STAGES.length} · {currentStage.shortName}
               </span>
               <ChevronUp className="h-3.5 w-3.5 text-white/80" />
             </button>
@@ -576,7 +622,7 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
               <div className="mb-2 flex items-center justify-between border-b border-white/15 pb-1.5">
                 <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Stage {currentStage.stepNumber}/9 · {currentStage.name}
+                  Step {currentStage.stepNumber}/{BOLL_PROCESS_STAGES.length} · {currentStage.name}
                 </div>
                 <button
                   type="button"
@@ -618,8 +664,14 @@ export const TwinOverlayControls: React.FC<TwinOverlayControlsProps> = ({ isFull
         </div>
 
         <div className="flex items-end gap-2">
-          <div className="hidden rounded-xl border border-slate-200 bg-white/90 px-2.5 py-1 font-mono text-[10px] text-slate-600 shadow-md backdrop-blur-md xl:block">
-            Orbit: Left-Drag · Pan: Right-Drag · Zoom: Scroll
+          {showFpsHud && (
+            <div className="rounded-xl border border-emerald-700 bg-slate-900/90 px-2.5 py-1 font-mono text-[10px] text-emerald-300 shadow-md">
+              {fpsStats.fps} FPS · {fpsStats.frameMs}ms · Calls: {fpsStats.drawCalls} · Tris:{' '}
+              {Math.round(fpsStats.triangles / 1000)}k
+            </div>
+          )}
+          <div className="hidden rounded-xl border border-slate-200 bg-white/90 px-2.5 py-1 font-mono text-[10px] text-slate-700 shadow-md backdrop-blur-md xl:block">
+            Arrows: Walk Farm · Mouse: Orbit/Zoom · Home: Reset · Esc: Free
           </div>
           <div className="hidden sm:block">
             <FarmMinimap />

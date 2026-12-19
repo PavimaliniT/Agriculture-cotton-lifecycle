@@ -77,21 +77,33 @@ export interface CottonBatchLot {
 
 export type ProcessingStationId =
   | 'hopper'
-  | 'cleaner'
-  | 'sorter'
+  | 'pre_cleaner'
+  | 'fine_cleaner'
+  | 'conditioning'
   | 'gin'
-  | 'separator'
+  | 'lint_cleaner'
   | 'baler'
-  | 'warehouse';
+  | 'storage';
+
+export type ProcessingLineStatus = 'idle' | 'running' | 'paused' | 'stopped';
 
 export interface ProcessingStationState {
   id: ProcessingStationId;
+  stationNumber: number;
   name: string;
+  machineTitle: string;
   shortName: string;
   description: string;
+  explanation: string;
+  cutawaySummary: string;
   position: [number, number, number];
-  operationalState: 'running' | 'paused' | 'idle';
+  operationalState: 'running' | 'paused' | 'stopped' | 'idle';
   throughputKgHr: number;
+  inputKg: number;
+  outputKg: number;
+  impuritiesRemovedKg: number;
+  cottonSeedsKg?: number;
+  moisturePct: number;
   quantityAtStationKg: number;
   activeBatchId: string;
 }
@@ -107,6 +119,11 @@ export interface SortingBreakdown {
 export interface ProcessingAndWasteState {
   harvestingActive: boolean;
   sortingActive: boolean;
+  processingStatus: ProcessingLineStatus;
+  activeStageIndex: number; // 0..7 across the 8 factory stations
+  stageProgressPct: number; // 0..100 within current active factory station
+  selectedStationId: ProcessingStationId;
+  finishedBaleWeightKg: number;
   totalHarvestedKg: number;
   hopperInputKg: number;
   acceptedCottonKg: number;
@@ -124,20 +141,28 @@ export interface ProcessingAndWasteState {
 }
 
 export type ProcessWalkthroughStageId =
-  | 'detection'
-  | 'positioning'
-  | 'picking'
-  | 'collection'
-  | 'cleaning'
-  | 'sorting'
+  | 'farm_overview'
+  | 'crop_monitoring'
+  | 'plant_inspection'
+  | 'ai_boll_selection'
+  | 'robot_movement'
+  | 'precision_picking'
+  | 'field_revisit'
+  | 'cotton_collection'
+  | 'cotton_cleaning'
+  | 'moisture_conditioning'
   | 'ginning'
+  | 'lint_cleaning'
   | 'bale_formation'
-  | 'storage';
+  | 'storage_traceability'
+  | 'farm_analytics';
 
 export interface ProcessWalkthroughState {
-  stageIndex: number; // 0..8
+  stageIndex: number; // 0..14 across 15 end-to-end steps
   isPlaying: boolean;
   isPaused: boolean;
+  isActive?: boolean;
+  followCamera?: boolean;
   speedMultiplier: number; // 0.5 = Slow, 1 = Standard
   stageProgressPct: number; // 0..100 within current stage
   subActionLabel: string;

@@ -96,16 +96,16 @@ export const FarmMinimap: React.FC = () => {
           onClick={() => selectEntity({ type: 'collection_hub', id: collectionHub.id })}
         />
 
-        {/* 7-Station Processing Line */}
+        {/* 8-Station Processing Line */}
         <rect
           x={mapX(31.5) - 4}
-          y={mapZ(-11)}
+          y={mapZ(-13.5)}
           width="8"
-          height="52"
+          height="58"
           rx="1.5"
           fill="#0284c7"
           className="cursor-pointer"
-          onClick={() => selectEntity({ type: 'processing_station', id: 'sorter' })}
+          onClick={() => selectEntity({ type: 'processing_station', id: 'gin' })}
         />
 
         {/* Live Robots */}

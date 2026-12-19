@@ -23,6 +23,26 @@ export type PlantResidueStatus =
   | 'shredded_composted'
   | 'segregated_disposed';
 
+export type CottonBollCategory =
+  | 'mature_open'
+  | 'immature_unopened'
+  | 'partially_opened'
+  | 'damaged_rotten'
+  | 'empty_harvested';
+
+export interface CottonBollRecord {
+  id: string;
+  plantId: string;
+  localPosition: [number, number, number];
+  category: CottonBollCategory;
+  maturityPct: number;
+  confidencePct: number;
+  estimatedQuality: 'Premium Grade A+' | 'Grade A' | 'Hold / Monitor' | 'Reject' | 'Harvested';
+  eligible: boolean;
+  reason: string;
+  revisitScheduled: boolean;
+}
+
 export interface CottonPlantRecord {
   id: string;
   plotId: string;
@@ -37,6 +57,7 @@ export interface CottonPlantRecord {
   damagedBolls: number;
   driedBolls: number;
   pickedBolls: number;
+  bolls: CottonBollRecord[];
   isDeadPlant: boolean;
   residueStatus: PlantResidueStatus;
   residueMassKg: number;
