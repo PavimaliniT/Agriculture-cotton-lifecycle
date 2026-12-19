@@ -33,11 +33,15 @@ export type ArmPickingPhase =
   | 'transferring'
   | 'releasing';
 
+export type RobotOperatingMode = 'idle' | 'manual' | 'demo_harvest';
+
 export interface AutonomousRobot {
   id: string;
   callsign: string;
   role: RobotRole;
   state: RobotState;
+  operatingMode?: RobotOperatingMode;
+  demoPaused?: boolean;
   batteryPct: number;
   assignedPlotId: string | null;
   currentTaskLabel: string;

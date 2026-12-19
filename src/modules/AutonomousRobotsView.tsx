@@ -15,6 +15,11 @@ export const AutonomousRobotsView: React.FC = () => {
   const selectEntity = useEnvirobotStore((s) => s.selectEntity);
   const commandRobot = useEnvirobotStore((s) => s.commandRobot);
   const assignRobotTask = useEnvirobotStore((s) => s.assignRobotTask);
+  const startRobotDemoHarvest = useEnvirobotStore((s) => s.startRobotDemoHarvest);
+  const pauseRobotDemoHarvest = useEnvirobotStore((s) => s.pauseRobotDemoHarvest);
+  const resumeRobotDemoHarvest = useEnvirobotStore((s) => s.resumeRobotDemoHarvest);
+  const stopRobotDemoHarvest = useEnvirobotStore((s) => s.stopRobotDemoHarvest);
+  const transferRobotHopperToConveyor = useEnvirobotStore((s) => s.transferRobotHopperToConveyor);
 
   const [dispatchRobotId, setDispatchRobotId] = useState(robots[0]?.id ?? 'rob-01');
   const [dispatchPlotId, setDispatchPlotId] = useState(plots[0]?.id ?? 'plot-a1');
@@ -118,9 +123,12 @@ export const AutonomousRobotsView: React.FC = () => {
                       tone={badgeTone}
                       pulse={isActive}
                     />
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                      {(robot.operatingMode ?? 'idle').toUpperCase()} · {robot.speedMs.toFixed(1)} m/s
+                    </span>
                   </div>
                   <p className="mt-0.5 text-[11px] font-medium text-slate-700">
-                    {robot.currentTaskLabel}
+                    {robot.movementStatus} — {robot.currentTaskLabel}
                   </p>
                   <p className="mt-0.5 font-mono text-[10px] text-slate-500">
                     Motor {robot.machineHealth.motorTempC}°C · Actuator {robot.machineHealth.actuatorHealthPct}% · CV Cal {robot.machineHealth.visionCalibrationPct}%
@@ -157,29 +165,66 @@ export const AutonomousRobotsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => commandRobot(robot.id, 'deploy')}
-                  className="flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                >
-                  <Play className="h-3 w-3" /> Deploy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => commandRobot(robot.id, 'pause')}
-                  className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  <Pause className="h-3 w-3" /> Pause
-                </button>
-                {robot.role === 'harvester' && (
-                  <button
-                    type="button"
-                    onClick={() => commandRobot(robot.id, 'offload')}
-                    className="flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                  >
-                    <PackagePlus className="h-3 w-3" /> Offload &amp; Weigh
-                  </button>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+                {robot.role === 'harvester' ? (
+                  <>
+                    {robot.operatingMode !== 'demo_harvest' ? (
+                      <button
+                        type="button"
+                        onClick={() => startRobotDemoHarvest(robot.id)}
+                        className="flex items-center gap-1 rounded-md border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Play className="h-3 w-3" /> Start Demo Harvest
+                      </button>
+                    ) : robot.demoPaused ? (
+                      <button
+                        type="button"
+                        onClick={() => resumeRobotDemoHarvest(robot.id)}
+                        className="flex items-center gap-1 rounded-md border border-emerald-700 bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Play className="h-3 w-3" /> Resume
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => pauseRobotDemoHarvest(robot.id)}
+                        className="flex items-center gap-1 rounded-md border border-amber-400 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        <Pause className="h-3 w-3" /> Pause
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => stopRobotDemoHarvest(robot.id)}
+                      className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Stop
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => transferRobotHopperToConveyor(robot.id)}
+                      className="flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                    >
+                      <PackagePlus className="h-3 w-3" /> Transfer → Conveyor ({robot.payloadKg.toFixed(1)} kg)
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => commandRobot(robot.id, 'deploy')}
+                      className="flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <Play className="h-3 w-3" /> Deploy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => commandRobot(robot.id, 'pause')}
+                      className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <Pause className="h-3 w-3" /> Pause
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"

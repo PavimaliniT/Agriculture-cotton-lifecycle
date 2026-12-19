@@ -168,6 +168,12 @@ interface EnvirobotState {
   acknowledgeAlert: (alertId: string) => void;
   toggleHarvesting: () => void;
   toggleSorting: () => void;
+  startRobotDemoHarvest: (robotId: string) => void;
+  pauseRobotDemoHarvest: (robotId: string) => void;
+  resumeRobotDemoHarvest: (robotId: string) => void;
+  stopRobotDemoHarvest: (robotId: string) => void;
+  transferRobotHopperToConveyor: (robotId?: string) => void;
+  loadDemoConveyorInput: () => void;
   startFactoryProcessing: () => void;
   pauseFactoryProcessing: () => void;
   resumeFactoryProcessing: () => void;
@@ -958,7 +964,6 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
       processing: {
         ...s.processing,
         totalHarvestedKg: Number((s.processing.totalHarvestedKg + pickedKg).toFixed(1)),
-        hopperInputKg: Number((s.processing.hopperInputKg + pickedKg).toFixed(1)),
       },
     }));
     get().pushNotification('Cotton Collected', '+4.2 kg transferred into collection hopper', 'success');
@@ -1132,6 +1137,8 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         if (action === 'charge') {
           return {
             ...r,
+            operatingMode: 'idle',
+            demoPaused: false,
             manualOverrideActive: false,
             pickingSequenceActive: false,
             moveTarget: [-21.5, 0, -11],
@@ -1144,10 +1151,11 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         if (action === 'pause') {
           return {
             ...r,
+            demoPaused: true,
             state: 'idle',
             speedMs: 0,
             manualOverrideActive: false,
-            pickingSequenceActive: false,
+            pickingSequencePaused: true,
             movementStatus: 'Paused by Operator',
             currentTaskLabel: 'Paused by Operator',
           };
@@ -1159,15 +1167,32 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
             pickingSequenceActive: false,
             state: 'returning_to_hub',
             speedMs: 2.8,
-            currentTaskLabel: 'Returning to Collection Hub for Weighing',
-            movementStatus: 'Returning to Hub',
+            currentTaskLabel: 'Driving to Collection Hub → Conveyor Feeding Hopper',
+            movementStatus: 'Transferring Cotton to Conveyor',
+          };
+        }
+        // 'deploy' starts Demo Harvest for harvesters and Autonomous Patrol for weeders/sprayers
+        if (r.role === 'harvester') {
+          return {
+            ...r,
+            operatingMode: 'demo_harvest',
+            demoPaused: false,
+            manualOverrideActive: false,
+            pickingSequencePaused: false,
+            state: 'navigating',
+            speedMs: 1.8,
+            currentTaskLabel: `Demo Harvest Active · Plot ${r.assignedPlotId?.toUpperCase() ?? 'A1'}`,
+            movementStatus: 'Demo Harvest Starting',
           };
         }
         return {
           ...r,
+          operatingMode: 'demo_harvest',
+          demoPaused: false,
           manualOverrideActive: false,
           state: 'patrolling',
           speedMs: r.role === 'weeder' ? 1.45 : 1.25,
+          currentTaskLabel: `Autonomous Patrol Active · Plot ${r.assignedPlotId?.toUpperCase() ?? 'A1'}`,
           movementStatus: 'Autonomous Patrol Active',
         };
       }),
@@ -1303,8 +1328,13 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
         r.role === 'harvester'
           ? {
               ...r,
+              operatingMode: next ? 'demo_harvest' : 'idle',
+              demoPaused: !next,
+              manualOverrideActive: false,
+              pickingSequencePaused: !next,
               state: next ? 'navigating' : 'idle',
-              speedMs: next ? 1.2 : 0,
+              speedMs: next ? 1.8 : 0,
+              movementStatus: next ? 'Demo Harvest Active' : 'Harvesting Paused',
               currentTaskLabel: next
                 ? `Selective Open-Boll Harvest · ${r.assignedPlotId?.toUpperCase() ?? 'Plot A1'}`
                 : 'Harvesting Paused by Operator',
@@ -1314,7 +1344,148 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
     }));
     get().pushNotification(
       next ? 'Autonomous Harvesting Started' : 'Autonomous Harvesting Paused',
-      next ? 'Harvester rovers resuming selective row picking' : 'Harvester rovers holding position',
+      next ? 'Harvester rovers moving through rows and picking open bolls' : 'Harvester rovers holding position',
+      'info'
+    );
+  },
+
+  startRobotDemoHarvest: (robotId) => {
+    set((state) => ({
+      robots: state.robots.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              operatingMode: 'demo_harvest',
+              demoPaused: false,
+              manualOverrideActive: false,
+              pickingSequencePaused: false,
+              state: 'navigating',
+              speedMs: 1.8,
+              currentTaskLabel: `Demo Harvest · Plot ${r.assignedPlotId?.toUpperCase() ?? 'A1'}`,
+              movementStatus: 'Approaching Mature Plant',
+            }
+          : r
+      ),
+    }));
+    get().pushNotification('Demo Harvest Started', 'Rover navigating crop rows to pick open bolls', 'success');
+  },
+
+  pauseRobotDemoHarvest: (robotId) => {
+    set((state) => ({
+      robots: state.robots.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              demoPaused: true,
+              pickingSequencePaused: true,
+              speedMs: 0,
+              movementStatus: 'Demo Harvest Paused',
+            }
+          : r
+      ),
+    }));
+  },
+
+  resumeRobotDemoHarvest: (robotId) => {
+    set((state) => ({
+      robots: state.robots.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              operatingMode: 'demo_harvest',
+              demoPaused: false,
+              pickingSequencePaused: false,
+              state: r.pickingSequenceActive ? r.state : 'navigating',
+              movementStatus: 'Resuming Demo Harvest',
+            }
+          : r
+      ),
+    }));
+  },
+
+  stopRobotDemoHarvest: (robotId) => {
+    set((state) => ({
+      robots: state.robots.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              operatingMode: 'idle',
+              demoPaused: false,
+              manualOverrideActive: false,
+              pickingSequenceActive: false,
+              pickingSequencePaused: false,
+              pickingStepProgress: 0,
+              armPhase: 'idle',
+              armYawRad: 0,
+              armExtensionPct: 0,
+              armHeight: 0.75,
+              gripperOpenPct: 0.5,
+              gripperHoldingBoll: false,
+              state: 'idle',
+              speedMs: 0,
+              movementStatus: 'Stopped (Idle)',
+              currentTaskLabel: 'Idle · Stopped by Operator',
+            }
+          : r
+      ),
+    }));
+  },
+
+  transferRobotHopperToConveyor: (robotId) => {
+    const state = get();
+    const sources = robotId
+      ? state.robots.filter((r) => r.id === robotId && r.payloadKg > 0)
+      : state.robots.filter((r) => r.role === 'harvester' && r.payloadKg > 0);
+    const totalTransferKg = Number(sources.reduce((sum, r) => sum + r.payloadKg, 0).toFixed(1));
+    if (totalTransferKg <= 0) {
+      get().pushNotification(
+        'No Harvested Cotton in Hopper',
+        'Pick cotton bolls with a harvester robot first before transferring to the conveyor',
+        'info'
+      );
+      return;
+    }
+    const sourceIds = new Set(sources.map((r) => r.id));
+    set((s) => ({
+      robots: s.robots.map((r) =>
+        sourceIds.has(r.id)
+          ? {
+              ...r,
+              payloadKg: 0,
+              movementStatus: `Transferred ${r.payloadKg.toFixed(1)} kg → Conveyor`,
+            }
+          : r
+      ),
+      processing: {
+        ...s.processing,
+        conveyorPendingInputKg: Number((s.processing.conveyorPendingInputKg + totalTransferKg).toFixed(1)),
+        hopperInputKg: Number((s.processing.hopperInputKg + totalTransferKg).toFixed(1)),
+      },
+      collectionHub: {
+        ...s.collectionHub,
+        currentLoadKg: Number((s.collectionHub.currentLoadKg + totalTransferKg).toFixed(1)),
+      },
+    }));
+    get().pushNotification(
+      'Cotton Transferred to Conveyor',
+      `${totalTransferKg} kg harvested seed-cotton placed into Stage 1 Feeding Hopper`,
+      'success'
+    );
+  },
+
+  loadDemoConveyorInput: () => {
+    const demoKg = 60;
+    set((s) => ({
+      processing: {
+        ...s.processing,
+        conveyorPendingInputKg: Number((s.processing.conveyorPendingInputKg + demoKg).toFixed(1)),
+        hopperInputKg: Number((s.processing.hopperInputKg + demoKg).toFixed(1)),
+        demoInputLoadedKg: Number((s.processing.demoInputLoadedKg + demoKg).toFixed(1)),
+      },
+    }));
+    get().pushNotification(
+      'Demo Cotton Input Loaded (+60 kg)',
+      'Simulated test batch placed into Feeding Hopper to run the conveyor independently',
       'info'
     );
   },
@@ -1331,22 +1502,32 @@ export const useEnvirobotStore = create<EnvirobotState>((set, get) => ({
   },
 
   startFactoryProcessing: () => {
-    set((state) => ({
+    const state = get();
+    if (state.processing.conveyorPendingInputKg <= 0) {
+      get().pushNotification(
+        'Conveyor Waiting for Cotton Input',
+        'Harvest and transfer cotton from a robot hopper first, or click Load Demo Cotton Input',
+        'info'
+      );
+    }
+    set((s) => ({
       processing: {
-        ...state.processing,
+        ...s.processing,
         sortingActive: true,
         processingStatus: 'running',
-        stations: state.processing.stations.map((st) => ({
+        stations: s.processing.stations.map((st) => ({
           ...st,
           operationalState: 'running',
         })),
       },
     }));
-    get().pushNotification(
-      'Processing Line Started',
-      '8-stage cotton cleaning, conditioning, ginning & baling active',
-      'success'
-    );
+    if (state.processing.conveyorPendingInputKg > 0) {
+      get().pushNotification(
+        'Conveyor & Processing Running',
+        'Feeding cotton from hopper through cleaning, ginning & bale press',
+        'success'
+      );
+    }
   },
 
   pauseFactoryProcessing: () => {

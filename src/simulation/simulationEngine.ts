@@ -297,8 +297,6 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
         ? 0.78
         : 1.0;
 
-  const isNewSecond = Math.floor(elapsedSec * 1.2) > Math.floor(prevElapsedSec * 1.2);
-
   const nextRobots = robots.map((robot) => {
     // Detailed Individual-Boll Robotic Picking Sequence (Scanning -> Aligning -> Extending -> Opening -> Gripping -> Detach -> Retract -> Transfer -> Release)
     if (robot.pickingSequenceActive && !robot.pickingSequencePaused) {
@@ -453,7 +451,6 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
           const pickedKg = 4.2;
           if (justReleased) {
             nextProcessing.totalHarvestedKg = Number((nextProcessing.totalHarvestedKg + pickedKg).toFixed(1));
-            nextProcessing.hopperInputKg = Number((nextProcessing.hopperInputKg + pickedKg).toFixed(1));
             nextPlots = nextPlots.map((p) =>
               p.id === targetPlot.id
                 ? { ...p, harvestedKg: Number((p.harvestedKg + pickedKg).toFixed(1)) }
@@ -485,7 +482,85 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
           };
         }
 
-        // Completed picking sequence -> return arm to rest
+        // Completed picking sequence -> return arm to rest, then either stop (Manual) or advance to next boll/plant (Demo Harvest)
+        const continueDemo =
+          (robot.operatingMode === 'demo_harvest' || nextProcessing.harvestingActive) &&
+          !robot.demoPaused;
+
+        if (continueDemo) {
+          const shouldTransfer = robot.payloadKg >= 12.6;
+          if (shouldTransfer) {
+            return {
+              ...robot,
+              state: 'returning_to_hub' as const,
+              armPhase: 'idle' as const,
+              armYawRad: 0,
+              armHeight: 0.5,
+              armExtensionPct: 0,
+              gripperOpenPct: 0.5,
+              gripperHoldingBoll: false,
+              pickingSequenceActive: false,
+              pickingStepProgress: 0,
+              targetBollId: null,
+              speedMs: 2.6,
+              currentTaskLabel: `Transferring ${robot.payloadKg.toFixed(1)} kg Harvested Cotton → Conveyor Hopper`,
+              movementStatus: 'Driving to Collection & Conveyor Feed',
+            };
+          }
+
+          // Pick next eligible boll on same plant, or move to next eligible plant in assigned plot
+          const nextEligibleOnSame = targetPlant.bolls.find(
+            (b) => b.eligible && b.id !== robot.targetBollId
+          );
+          if (nextEligibleOnSame) {
+            return {
+              ...robot,
+              state: 'scanning_plant' as const,
+              armPhase: 'idle' as const,
+              armYawRad: 0,
+              armHeight: 0.5,
+              armExtensionPct: 0,
+              gripperOpenPct: 0.5,
+              gripperHoldingBoll: false,
+              pickingSequenceActive: true,
+              pickingStepProgress: 0,
+              targetBollId: nextEligibleOnSame.id,
+              movementStatus: `Selecting Next Boll ${nextEligibleOnSame.id}`,
+            };
+          }
+
+          const plotCandidates = getSerpentineWaypoints(
+            nextPlants,
+            robot.assignedPlotId ?? targetPlant.plotId
+          ).filter((pl) => pl.openBolls > 0 && pl.id !== targetPlant.id);
+          const anyCandidates =
+            plotCandidates.length > 0
+              ? plotCandidates
+              : nextPlants.filter((pl) => pl.openBolls > 0 && pl.id !== targetPlant.id);
+          const nextPlant = anyCandidates[0];
+          const nextBoll = nextPlant?.bolls.find((b) => b.eligible);
+          if (nextPlant && nextBoll) {
+            return {
+              ...robot,
+              state: 'navigating' as const,
+              armPhase: 'idle' as const,
+              armYawRad: 0,
+              armHeight: 0.5,
+              armExtensionPct: 0,
+              gripperOpenPct: 0.5,
+              gripperHoldingBoll: false,
+              pickingSequenceActive: true,
+              pickingStepProgress: 0,
+              targetPlantId: nextPlant.id,
+              targetBollId: nextBoll.id,
+              waypointIndex: robot.waypointIndex + 1,
+              taskProgressPct: Math.min(100, robot.taskProgressPct + 12),
+              currentTaskLabel: `Moving to ${nextPlant.plotId.toUpperCase()} R${nextPlant.row + 1}C${nextPlant.col + 1}`,
+              movementStatus: `Approaching Next Cotton Plant (${nextBoll.id})`,
+            };
+          }
+        }
+
         return {
           ...robot,
           state: 'active' as const,
@@ -588,232 +663,157 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
       };
     }
 
-    if (robot.state === 'idle' || robot.state === 'active') {
-      return robot;
-    }
-
-    // Harvester selective picking & row-navigation state machine
-    if (robot.role === 'harvester' && robot.assignedPlotId) {
-      if (!nextProcessing.harvestingActive) {
-        return { ...robot, speedMs: 0 };
-      }
-      const assignedPlot = nextPlots.find((p) => p.id === robot.assignedPlotId);
-
-      // Returning to Collection Hub to weigh & offload
-      if (robot.state === 'returning_to_hub') {
-        const hubDock: [number, number, number] = [19.5, 0, 11];
-        const dx = hubDock[0] - robot.position[0];
-        const dz = hubDock[2] - robot.position[2];
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.9) {
-          return {
-            ...robot,
-            state: 'offloading' as const,
-            position: hubDock,
-            currentTaskLabel: 'Weighing & Offloading at Collection Hub',
-            speedMs: 0,
-          };
-        }
-        const step = Math.min(dist, 4.2 * speedFactor * effectiveDt);
+    // Returning to Collection Hub to weigh & transfer harvested cotton into the Conveyor Feeding Hopper (works in any mode)
+    if (robot.state === 'returning_to_hub') {
+      const hubDock: [number, number, number] = [19.5, 0, 11];
+      const dx = hubDock[0] - robot.position[0];
+      const dz = hubDock[2] - robot.position[2];
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.9) {
         return {
           ...robot,
-          position: [
-            robot.position[0] + (dx / dist) * step,
-            0,
-            robot.position[2] + (dz / dist) * step,
-          ] as [number, number, number],
-          headingRad: Math.atan2(dx, dz),
-          speedMs: 2.8,
-          batteryPct: Number(clamp(robot.batteryPct - 0.02 * effectiveDt, 12, 100).toFixed(1)),
+          state: 'offloading' as const,
+          position: hubDock,
+          currentTaskLabel: 'Transferring Harvested Cotton to Conveyor Hopper',
+          movementStatus: 'Offloading into Feeder Hopper',
+          speedMs: 0,
         };
       }
+      const step = Math.min(dist, 4.2 * speedFactor * dtSec);
+      const nx = robot.position[0] + (dx / dist) * step;
+      const nz = robot.position[2] + (dz / dist) * step;
+      return {
+        ...robot,
+        position: [nx, 0, nz] as [number, number, number],
+        headingRad: Math.atan2(dx, dz),
+        speedMs: 2.8,
+        movementStatus: `Returning to Conveyor Hopper (${dist.toFixed(1)}m)`,
+        batteryPct: Number(clamp(robot.batteryPct - 0.02 * effectiveDt, 12, 100).toFixed(1)),
+      };
+    }
 
-      if (robot.state === 'offloading') {
-        const offloadKg = Math.max(40, Math.round(robot.payloadKg));
+    if (robot.state === 'offloading') {
+      const assignedPlot = nextPlots.find((p) => p.id === robot.assignedPlotId);
+      const offloadKg = Number(Math.max(0, robot.payloadKg).toFixed(1));
+      if (offloadKg > 0) {
         nextCollectionHub = {
           ...nextCollectionHub,
           currentLoadKg: Math.min(
             nextCollectionHub.capacityKg,
-            nextCollectionHub.currentLoadKg + offloadKg
+            Number((nextCollectionHub.currentLoadKg + offloadKg).toFixed(1))
           ),
           activeLots: nextCollectionHub.activeLots + 1,
         };
+
+        nextProcessing.conveyorPendingInputKg = Number(
+          (nextProcessing.conveyorPendingInputKg + offloadKg).toFixed(1)
+        );
+        nextProcessing.hopperInputKg = Number(
+          (nextProcessing.hopperInputKg + offloadKg).toFixed(1)
+        );
 
         const lotNum = 893 + nextLots.length;
         const plotCode = assignedPlot?.code ?? 'A1';
         const newLot: CottonBatchLot = {
           lotId: `LOT-EC-2026-0${lotNum}`,
           baleCode: `BALE-${plotCode}-0${45 + nextLots.length}`,
-          sourcePlotId: robot.assignedPlotId,
+          sourcePlotId: robot.assignedPlotId ?? 'plot-a1',
           sourcePlotCode: plotCode,
           harvestedByRobot: robot.callsign,
           collectionHubId: nextCollectionHub.id,
           weightKg: offloadKg,
-          lintKg: Math.round(offloadKg * 0.76 * 0.39),
-          seedKg: Math.round(offloadKg * 0.76 * 0.57),
-          rejectedKg: Math.round(offloadKg * 0.11),
+          lintKg: Number((offloadKg * 0.87 * 0.39 * 0.874).toFixed(1)),
+          seedKg: Number((offloadKg * 0.87 * 0.57).toFixed(1)),
+          rejectedKg: Number((offloadKg * 0.13).toFixed(1)),
           cleaningStatus: 'Completed',
-          ginningStatus: 'Completed',
+          ginningStatus: 'Queued',
           warehouseBay: `Bay W-0${(nextLots.length % 4) + 1}`,
           stapleLengthMm: 31.6,
           micronaire: 4.1,
           strengthGtex: 32.2,
           trashContentPct: 1.3,
           qualityGrade: 'Premium Grade A+',
-          harvestDate: '2026-12-18',
-          status: 'Quality Verified',
+          harvestDate: '2026-12-19',
+          status: 'Collected',
           custodyChain: [
-            { stage: 'CV Selective Picking', timestamp: `2026-12-18 ${clockLabel}`, location: `Plot ${plotCode}`, operator: robot.callsign, verified: true },
-            { stage: 'AI Sorting & Ginning', timestamp: `2026-12-18 ${clockLabel}`, location: 'Processing Line', operator: 'Sorter + Gin Unit', verified: true },
-            { stage: 'Bale Formation & Warehouse Storage', timestamp: `2026-12-18 ${clockLabel}`, location: 'Warehouse Bay', operator: 'SpectraLint Scanner', verified: true },
+            { stage: 'CV Selective Picking', timestamp: `2026-12-19 ${clockLabel}`, location: `Plot ${plotCode}`, operator: robot.callsign, verified: true },
+            { stage: 'Transferred to Conveyor Feeder Hopper', timestamp: `2026-12-19 ${clockLabel}`, location: 'Stage 1 Hopper', operator: 'Collection Hub', verified: true },
           ],
         };
         nextLots = [newLot, ...nextLots.slice(0, 7)];
-
-        nextHarvestSchedule = nextHarvestSchedule.map((item) =>
-          item.plotId === robot.assignedPlotId
-            ? { ...item, currentLifecycleStep: 'storage_monitoring' }
-            : item
-        );
 
         newEvents.unshift({
           id: `evt-${Date.now()}-${robot.id}`,
           timestamp: clockLabel,
           category: 'traceability',
-          title: `${newLot.lotId} Weighed & Graded (${offloadKg} kg)`,
-          detail: `${robot.callsign} offloaded Plot ${plotCode} lint; sealed as ${newLot.qualityGrade}.`,
+          title: `${offloadKg} kg Transferred to Conveyor (${newLot.lotId})`,
+          detail: `${robot.callsign} delivered Plot ${plotCode} seed-cotton to Stage 1 Feeding Hopper.`,
           plotCode,
         });
+      }
 
+      if (robot.operatingMode === 'demo_harvest' && !robot.demoPaused) {
+        const nextPlant = nextPlants.find(
+          (pl) => pl.plotId === robot.assignedPlotId && pl.openBolls > 0
+        ) ?? nextPlants.find((pl) => pl.openBolls > 0);
+        const nextBoll = nextPlant?.bolls.find((b) => b.eligible);
         return {
           ...robot,
           state: 'navigating' as const,
           payloadKg: 0,
-          tasksCompletedToday: robot.tasksCompletedToday + 1,
-          currentTaskLabel: `Returning to Plot ${plotCode} Crop Rows`,
-          speedMs: 1.2,
+          tasksCompletedToday: robot.tasksCompletedToday + (offloadKg > 0 ? 1 : 0),
+          pickingSequenceActive: Boolean(nextPlant && nextBoll),
+          pickingStepProgress: 0,
+          targetPlantId: nextPlant?.id ?? robot.targetPlantId,
+          targetBollId: nextBoll?.id ?? null,
+          currentTaskLabel: `Returning to Crop Rows (${offloadKg} kg delivered)`,
+          movementStatus: offloadKg > 0 ? `Transferred ${offloadKg} kg · Returning` : 'Returning to Plot',
+          speedMs: 2.0,
         };
       }
 
-      if (assignedPlot) {
-        const waypoints = getSerpentineWaypoints(nextPlants, assignedPlot.id);
-        if (waypoints.length > 0) {
-          const wpIdx = robot.waypointIndex % waypoints.length;
-          const targetPlant = waypoints[wpIdx];
-          // Target inter-row lane next to the plant
-          const laneX = assignedPlot.position[0] + targetPlant.position[0] + 0.45;
-          const laneZ = assignedPlot.position[2] + targetPlant.position[2];
+      return {
+        ...robot,
+        state: 'active' as const,
+        operatingMode: 'manual' as const,
+        payloadKg: 0,
+        tasksCompletedToday: robot.tasksCompletedToday + (offloadKg > 0 ? 1 : 0),
+        currentTaskLabel: `Delivered ${offloadKg} kg to Conveyor Feeding Hopper`,
+        movementStatus: offloadKg > 0 ? `Transferred ${offloadKg} kg → Hopper` : 'Hopper Empty',
+        speedMs: 0,
+      };
+    }
 
-          const dx = laneX - robot.position[0];
-          const dz = laneZ - robot.position[2];
-          const dist = Math.hypot(dx, dz);
+    if (robot.state === 'idle' || robot.state === 'active' || robot.demoPaused) {
+      return robot;
+    }
 
-          if (dist > 0.45) {
-            const step = Math.min(dist, 2.3 * speedFactor * effectiveDt);
-            return {
-              ...robot,
-              state: 'navigating' as const,
-              targetPlantId: targetPlant.id,
-              position: [
-                robot.position[0] + (dx / dist) * step,
-                0,
-                robot.position[2] + (dz / dist) * step,
-              ] as [number, number, number],
-              headingRad: Math.atan2(dx, dz),
-              speedMs: Number((1.4 * speedFactor).toFixed(2)),
-              batteryPct: Number(clamp(robot.batteryPct - 0.022 * effectiveDt, 15, 100).toFixed(1)),
-              taskProgressPct: Math.round(((wpIdx + 1) / waypoints.length) * 100),
-            };
-          }
+    // Demonstration / Autonomous Harvester Mode: Launch full 7-step picking sequence on eligible plants
+    if (
+      robot.role === 'harvester' &&
+      (robot.operatingMode === 'demo_harvest' || nextProcessing.harvestingActive)
+    ) {
+      const assignedPlotId = robot.assignedPlotId ?? 'plot-a1';
+      const preferredPlant =
+        nextPlants.find((pl) => pl.id === robot.targetPlantId && pl.openBolls > 0) ??
+        nextPlants.find((pl) => pl.plotId === assignedPlotId && pl.openBolls > 0) ??
+        nextPlants.find((pl) => pl.openBolls > 0);
+      const targetBoll = preferredPlant?.bolls.find((b) => b.eligible);
 
-          // Robot is aligned beside targetPlant -> CV scan & selective picking
-          if (isNewSecond) {
-            const plantIndex = nextPlants.findIndex((p) => p.id === targetPlant.id);
-            if (plantIndex >= 0 && nextPlants[plantIndex].openBolls > 0) {
-              const updatedPlant = {
-                ...nextPlants[plantIndex],
-                openBolls: nextPlants[plantIndex].openBolls - 1,
-                pickedBolls: nextPlants[plantIndex].pickedBolls + 1,
-                lastScannedAt: clockLabel,
-              };
-              nextPlants = nextPlants.map((pl, idx) => (idx === plantIndex ? updatedPlant : pl));
-
-              const pickedKg = 4.2;
-              const nextPayload = Number(
-                clamp(robot.payloadKg + pickedKg, 0, robot.payloadMaxKg).toFixed(1)
-              );
-
-              nextPlots = nextPlots.map((p) =>
-                p.id === assignedPlot.id
-                  ? { ...p, harvestedKg: Number((p.harvestedKg + pickedKg).toFixed(1)) }
-                  : p
-              );
-
-              nextProcessing.totalHarvestedKg = Number(
-                (nextProcessing.totalHarvestedKg + pickedKg).toFixed(1)
-              );
-              nextProcessing.hopperInputKg = Number(
-                (nextProcessing.hopperInputKg + pickedKg).toFixed(1)
-              );
-
-              const immatureLeft = nextPlants
-                .filter((p) => p.plotId === assignedPlot.id)
-                .reduce((sum, p) => sum + p.unopenedBolls, 0);
-
-              nextHarvestSchedule = nextHarvestSchedule.map((item) =>
-                item.plotId === assignedPlot.id
-                  ? {
-                      ...item,
-                      harvestedKg: Math.round(item.harvestedKg + pickedKg),
-                      immatureBollsRemaining: immatureLeft,
-                      currentLifecycleStep: 'selective_picking',
-                    }
-                  : item
-              );
-
-              const shouldReturnToHub = nextPayload >= robot.payloadMaxKg * 0.9;
-              if (shouldReturnToHub) {
-                newEvents.unshift({
-                  id: `evt-hub-${Date.now()}-${robot.id}`,
-                  timestamp: clockLabel,
-                  category: 'robotics',
-                  title: `${robot.callsign} Hopper Full (${nextPayload} kg)`,
-                  detail: `Navigating from Plot ${assignedPlot.code} to Collection Hub for weighing.`,
-                  plotCode: assignedPlot.code,
-                });
-              }
-
-              return {
-                ...robot,
-                state: shouldReturnToHub ? ('returning_to_hub' as const) : ('selective_picking' as const),
-                targetPlantId: updatedPlant.id,
-                payloadKg: nextPayload,
-                bollsPickedSession: robot.bollsPickedSession + 1,
-                speedMs: 0,
-                currentTaskLabel: shouldReturnToHub
-                  ? 'Returning to Collection Hub'
-                  : `Selective Picking ${updatedPlant.id.slice(-5)} (Immature Bolls Preserved)`,
-              };
-            }
-
-            // Plant has no open bolls left (only immature or empty) -> advance to next plant in row
-            const nextWp = (wpIdx + 1) % waypoints.length;
-            return {
-              ...robot,
-              state: 'scanning_plant' as const,
-              waypointIndex: nextWp,
-              targetPlantId: waypoints[nextWp].id,
-              taskProgressPct: Math.round(((nextWp + 1) / waypoints.length) * 100),
-              currentTaskLabel: `Scanning Row ${waypoints[nextWp].row + 1} · Plot ${assignedPlot.code}`,
-            };
-          }
-
-          return {
-            ...robot,
-            state: targetPlant.openBolls > 0 ? ('selective_picking' as const) : ('scanning_plant' as const),
-            speedMs: 0,
-          };
-        }
+      if (preferredPlant && targetBoll) {
+        return {
+          ...robot,
+          operatingMode: 'demo_harvest' as const,
+          pickingSequenceActive: true,
+          pickingSequencePaused: false,
+          pickingStepProgress: 0,
+          targetPlantId: preferredPlant.id,
+          targetBollId: targetBoll.id,
+          state: 'navigating' as const,
+          speedMs: 1.8,
+          currentTaskLabel: `Demo Harvesting ${preferredPlant.plotId.toUpperCase()} (${targetBoll.id})`,
+          movementStatus: `Approaching ${targetBoll.id}`,
+        };
       }
     }
 
@@ -937,12 +937,14 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
   );
   nextProcessing.sortingBreakdown.unharvestedImmatureKg = immatureTrackedKg;
 
+  const hasConveyorInput = nextProcessing.conveyorPendingInputKg > 0;
   const anyMachineRunning =
-    nextProcessing.processingStatus === 'running' ||
-    nextProcessing.stations.some((st) => st.operationalState === 'running');
+    hasConveyorInput &&
+    (nextProcessing.processingStatus === 'running' ||
+      nextProcessing.stations.some((st) => st.operationalState === 'running'));
 
   if (anyMachineRunning) {
-    const hopperKg = nextProcessing.hopperInputKg;
+    const hopperKg = nextProcessing.conveyorPendingInputKg;
     const coarseWasteKg = Number((hopperKg * 0.08).toFixed(1));
     const preCleanOutKg = Number(Math.max(0, hopperKg - coarseWasteKg).toFixed(1));
     const fineWasteKg = Number((hopperKg * 0.05).toFixed(1));
@@ -955,8 +957,9 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     );
     const lintCleanerWasteKg = Number((ginLintRawKg * 0.126).toFixed(1));
     const lintProducedKg = Number(Math.max(0, ginLintRawKg - lintCleanerWasteKg).toFixed(1));
-    const balesFormedCount = Math.max(1, Math.floor(lintProducedKg / 54.1));
-    const finishedBaleWeightKg = Number((lintProducedKg / balesFormedCount).toFixed(1));
+    const balesFormedCount = lintProducedKg > 0 ? Math.max(1, Math.floor(lintProducedKg / 20)) : 0;
+    const finishedBaleWeightKg =
+      balesFormedCount > 0 ? Number((lintProducedKg / balesFormedCount).toFixed(1)) : 0;
 
     const condMoisturePct = Number((8.2 + Math.sin(elapsedSec * 0.45) * 0.15).toFixed(1));
     const storageMoisturePct = Number((7.6 + Math.cos(elapsedSec * 0.3) * 0.1).toFixed(1));
@@ -964,10 +967,10 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
     let nextStageIndex = nextProcessing.activeStageIndex;
     let nextStageProgress = nextProcessing.stageProgressPct;
     if (nextProcessing.processingStatus === 'running') {
-      nextStageProgress += dtSec * 14;
+      nextStageProgress += dtSec * 16;
       if (nextStageProgress >= 100) {
         nextStageProgress = 0;
-        nextStageIndex = (nextStageIndex + 1) % 8;
+        nextStageIndex = (nextStageIndex + 1) % 7;
       }
     }
 
@@ -1186,7 +1189,6 @@ export function stepFarmSimulation(input: SimulationStepInput): SimulationStepOu
         if (justDeposited) {
           const pickedKg = 4.2;
           nextProcessing.totalHarvestedKg = Number((nextProcessing.totalHarvestedKg + pickedKg).toFixed(1));
-          nextProcessing.hopperInputKg = Number((nextProcessing.hopperInputKg + pickedKg).toFixed(1));
         }
         finalRobots = finalRobots.map((r) =>
           r.id === demoRobot.id

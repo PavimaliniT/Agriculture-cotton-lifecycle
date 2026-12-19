@@ -23,11 +23,14 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 
 export const ProcessingFacilityView: React.FC = () => {
   const processing = useEnvirobotStore((s) => s.processing);
+  const robots = useEnvirobotStore((s) => s.robots);
   const plants = useEnvirobotStore((s) => s.plants);
   const lots = useEnvirobotStore((s) => s.traceabilityLots);
   const selectPlant = useEnvirobotStore((s) => s.selectPlant);
   const setCameraPreset = useEnvirobotStore((s) => s.setCameraPreset);
 
+  const transferRobotHopperToConveyor = useEnvirobotStore((s) => s.transferRobotHopperToConveyor);
+  const loadDemoConveyorInput = useEnvirobotStore((s) => s.loadDemoConveyorInput);
   const startFactoryProcessing = useEnvirobotStore((s) => s.startFactoryProcessing);
   const pauseFactoryProcessing = useEnvirobotStore((s) => s.pauseFactoryProcessing);
   const resumeFactoryProcessing = useEnvirobotStore((s) => s.resumeFactoryProcessing);
@@ -96,6 +99,13 @@ export const ProcessingFacilityView: React.FC = () => {
   ];
 
   const lineStatus = processing.processingStatus;
+  const robotHopperReadyKg = Number(
+    robots
+      .filter((r) => r.role === 'harvester')
+      .reduce((sum, r) => sum + r.payloadKg, 0)
+      .toFixed(1)
+  );
+  const hasConveyorInput = processing.conveyorPendingInputKg > 0;
 
   return (
     <div className="space-y-4">
@@ -114,17 +124,64 @@ export const ProcessingFacilityView: React.FC = () => {
         }
       />
 
-      {/* Global Processing Line Controls (Never auto-starts) */}
+      {/* Global Conveyor & Processing Line Controls (Never auto-starts; gated on harvested cotton input) */}
       <GlassCard className="p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-800">
-            Factory Production Line Controls
+            Conveyor &amp; Cotton Processing Controls
           </div>
           <StatusBadge
-            label={`LINE ${lineStatus.toUpperCase()} · STAGE ${processing.activeStageIndex + 1}/8`}
-            tone={lineStatus === 'running' ? 'emerald' : lineStatus === 'paused' ? 'amber' : 'slate'}
-            pulse={lineStatus === 'running'}
+            label={
+              !hasConveyorInput
+                ? 'WAITING FOR HARVESTED COTTON INPUT'
+                : `CONVEYOR ${lineStatus.toUpperCase()} · STAGE ${processing.activeStageIndex + 1}/8`
+            }
+            tone={
+              !hasConveyorInput
+                ? 'amber'
+                : lineStatus === 'running'
+                  ? 'emerald'
+                  : lineStatus === 'paused'
+                    ? 'amber'
+                    : 'slate'
+            }
+            pulse={hasConveyorInput && lineStatus === 'running'}
           />
+        </div>
+
+        {/* Robot-to-Conveyor Cotton Transfer Status Banner */}
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px]">
+          <div>
+            {hasConveyorInput ? (
+              <span className="font-semibold text-emerald-800">
+                Feeding Hopper Loaded: {processing.conveyorPendingInputKg.toFixed(1)} kg
+                {processing.demoInputLoadedKg > 0
+                  ? ` (includes ${processing.demoInputLoadedKg.toFixed(0)} kg Demo Input)`
+                  : ' from Harvester Robots'}
+              </span>
+            ) : (
+              <span className="font-semibold text-amber-800">
+                Conveyor is waiting for harvested cotton (0.0 kg in Feeding Hopper). Pick bolls with a harvester robot first, or load a labeled demo test batch.
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => transferRobotHopperToConveyor()}
+              className="rounded-md border border-emerald-700 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Transfer Robot Cotton ({robotHopperReadyKg} kg)
+            </button>
+            <button
+              type="button"
+              onClick={loadDemoConveyorInput}
+              className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[10px] font-semibold text-sky-800 hover:bg-sky-100"
+              title="Independent test option only — loads a labeled simulated cotton batch"
+            >
+              Load Demo Input (+60 kg)
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -134,7 +191,7 @@ export const ProcessingFacilityView: React.FC = () => {
               onClick={startFactoryProcessing}
               className="flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
             >
-              <Play className="h-3.5 w-3.5" /> Start Processing
+              <Play className="h-3.5 w-3.5" /> Start Conveyor
             </button>
           )}
           {lineStatus === 'running' && (
@@ -143,7 +200,7 @@ export const ProcessingFacilityView: React.FC = () => {
               onClick={pauseFactoryProcessing}
               className="flex items-center gap-1 rounded-lg border border-amber-500 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600"
             >
-              <Pause className="h-3.5 w-3.5" /> Pause
+              <Pause className="h-3.5 w-3.5" /> Pause Conveyor
             </button>
           )}
           {lineStatus === 'paused' && (
@@ -152,7 +209,7 @@ export const ProcessingFacilityView: React.FC = () => {
               onClick={resumeFactoryProcessing}
               className="flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
             >
-              <Play className="h-3.5 w-3.5" /> Resume
+              <Play className="h-3.5 w-3.5" /> Resume Conveyor
             </button>
           )}
 
@@ -161,7 +218,7 @@ export const ProcessingFacilityView: React.FC = () => {
             onClick={stopFactoryProcessing}
             className="flex items-center gap-1 rounded-lg border border-rose-600 bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
           >
-            <Square className="h-3.5 w-3.5" /> Stop
+            <Square className="h-3.5 w-3.5" /> Stop Conveyor
           </button>
 
           <button
@@ -187,7 +244,7 @@ export const ProcessingFacilityView: React.FC = () => {
             onClick={resetFactoryProcessing}
             className="ml-auto flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-emerald-500"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Line
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Processing
           </button>
         </div>
       </GlassCard>

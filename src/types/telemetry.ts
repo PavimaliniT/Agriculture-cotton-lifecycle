@@ -124,6 +124,9 @@ export interface ProcessingAndWasteState {
   stageProgressPct: number; // 0..100 within current active factory station
   selectedStationId: ProcessingStationId;
   finishedBaleWeightKg: number;
+  conveyorPendingInputKg: number;
+  conveyorProcessedKg: number;
+  demoInputLoadedKg: number;
   totalHarvestedKg: number;
   hopperInputKg: number;
   acceptedCottonKg: number;
